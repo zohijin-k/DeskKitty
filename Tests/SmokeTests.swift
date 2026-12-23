@@ -8,9 +8,8 @@ extension DeskApp {
                 exit(4)
             }
         }
-        for item in ["버그 기록…", "기록 폴더 열기", "원본 폴더 아이콘 복구"] {
-            precondition(status.menu?.item(withTitle: item) != nil)
-        }
+        checkQuickMenu()
+        ReminderList.check()
         let s = NSScreen.screens[0]
         let p = P(x: NSScreen.screens[0].frame.minX, y: NSScreen.screens[0].frame.midY)
         precondition(dock.shortcuts.count >= 2)
@@ -175,6 +174,7 @@ extension DeskApp {
         testMemoryPressure()
         insights.checkMonitorTips()
         try! renderPreview()
+        try! WidgetExamples.render()
         editor.runChecks()
         console.checkConsole()
         clock.minute.show(clock.minute.value == "00" ? "59" : "00", animate: false)

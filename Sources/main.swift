@@ -101,18 +101,23 @@ final class DeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    private var displayRefresh: DispatchWorkItem?
     func applicationDidChangeScreenParameters(_ notification: Notification) {
         dock.hide()
+        displayRefresh?.cancel()
         guard !NSScreen.screens.isEmpty else { return }
-        if editor.active {
-            editor.cancel()
-        } else {
-            arrange()
-            shelf.place()
-            editor.restore()
+        if editor.active { editor.cancel() }
+        // AppKit may move the windows again while the Dock and menu bar settle.
+        let refresh = DispatchWorkItem { [weak self] in
+            guard let self, !self.editor.active, !NSScreen.screens.isEmpty else { return }
+            self.arrange()
+            self.shelf.place()
+            self.editor.restore()
+            self.rebuild()
         }
+        displayRefresh = refresh
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: refresh)
     }
-
     func apply() {
         arrange()
         clock.update(false)

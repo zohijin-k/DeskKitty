@@ -1,11 +1,11 @@
 import Cocoa
 
-typealias Geometry = [Piece: R]
 private let editorKey = "customWidgetFrames.v1"
 private final class EditBar: NSPanel {
     override var canBecomeKey: Bool { true }
     weak var editor: LayoutEditor?
     override func sendEvent(_ e: NSEvent) {
+        if e.type == .flagsChanged { editor?.updateModifiers(e.modifierFlags) }
         if e.type == .keyDown {
             if e.keyCode == 53 {
                 editor?.cancel()
@@ -35,7 +35,6 @@ private final class HandleView: NSView {
             P(x: r.maxX, y: r.maxY),
         ]
     }
-
     func grip(_ p: P) -> Int? { dots.firstIndex { abs($0.x - p.x) <= 12 && abs($0.y - p.y) <= 12 } }
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: .openHand)
@@ -43,7 +42,6 @@ private final class HandleView: NSView {
             addCursorRect(R(x: dot.x - 12, y: dot.y - 12, width: 24, height: 24), cursor: .crosshair)
         }
     }
-
     override func draw(_ rect: R) {
         let r = bounds.insetBy(dx: 7, dy: 7)
         let tint = tracking ? color(0x9deaff) : C.white
@@ -54,9 +52,9 @@ private final class HandleView: NSView {
             pill(R(x: p.x - 5, y: p.y - 5, width: 10, height: 10), 5, tint, color(0x131620, 0.62), 0.8)
         }
     }
-
     override func mouseDown(with event: NSEvent) {
         guard let editor else { return }
+        editor.startDrag()
         original = editor.frame(key)
         origin = NSEvent.mouseLocation
         corner = grip(convert(event.locationInWindow, from: nil))
@@ -65,19 +63,17 @@ private final class HandleView: NSView {
         editor.bringForward(key)
         editor.describe(key)
     }
-
     override func mouseDragged(with event: NSEvent) {
         guard tracking, let editor else { return }
         let p = NSEvent.mouseLocation
         editor.drag(
             key, original, corner, P(x: p.x - origin.x, y: p.y - origin.y),
-            event.modifierFlags.contains(.shift))
+            event.modifierFlags.contains(.shift), free: event.modifierFlags.contains(.option))
     }
-
     override func mouseUp(with event: NSEvent) {
         tracking = false
         needsDisplay = true
-        editor?.hint()
+        editor?.stopDrag()
         if let window { window.invalidateCursorRects(for: self) }
     }
 }
@@ -89,6 +85,9 @@ final class LayoutEditor: NSObject {
     private let info = NSTextField(labelWithString: "")
     private(set) var active = false
     private(set) var saved = Geometry()
+    private var legacy = Geometry()
+    private var profiles = ScreenProfiles()
+    private var displays = [WidgetDisplay]()
     private var staged = Geometry()
     private var dirty = false
     private var savedLevel: [Piece: NSWindow.Level] = [:]
@@ -100,18 +99,37 @@ final class LayoutEditor: NSObject {
         if !testing, let data = prefs.data(forKey: editorKey),
             let layout = try? JSONDecoder().decode(Geometry.self, from: data)
         {
-            saved = layout.filter {
+            legacy = layout.filter {
                 [$0.value.minX, $0.value.minY, $0.value.width, $0.value.height].allSatisfy { $0.isFinite }
                     && $0.value.width > 0 && $0.value.height > 0
             }
         }
+        if !testing, let data = prefs.data(forKey: ScreenProfiles.storageKey),
+            let decoded = try? JSONDecoder().decode(ScreenProfiles.self, from: data)
+        {
+            profiles = decoded
+        }
         super.init()
+        selectDisplays()
+    }
+
+    // Never replace a user-saved placement with the temporary fallback used
+    // during hot-plugging. Only an explicit edit updates this configuration.
+    private func selectDisplays() {
+        let current = WidgetDisplay.current()
+        guard !current.isEmpty, current != displays else { return }
+        displays = current
+        saved = profiles.resolve(current) ?? legacy
+        history = profiles.history(on: current)
     }
 
     func persist() {
-        if !testing { prefs.set(try? JSONEncoder().encode(saved), forKey: editorKey) }
+        guard displays == WidgetDisplay.current(), !displays.isEmpty else { return }
+        profiles.save(saved, on: displays, history: history)
+        if !testing, let data = try? JSONEncoder().encode(profiles) {
+            prefs.set(data, forKey: ScreenProfiles.storageKey)
+        }
     }
-
     func window(_ key: Piece) -> NSWindow {
         switch key {
         case .terminal: return app.console.panel
@@ -121,7 +139,6 @@ final class LayoutEditor: NSObject {
         default: return app.compact.windows[key.rawValue - 1]
         }
     }
-
     func frame(_ key: Piece) -> R {
         if key == .terminal { return app.console.compactFrame }
         let box = window(key).frame
@@ -136,7 +153,6 @@ final class LayoutEditor: NSObject {
             ? NSSize(width: CGFloat(16 + max(2, entries.count) * 118), height: stripHeight)
             : NSSize(width: 240, height: shelfHeight)
     }
-
     func bounded(_ key: Piece, _ proposed: R, within area: R) -> R {
         DisplayLayout.bounded(key, proposed, within: area, shelf: shelfBase, horizontal: app.shelf.horizontal)
     }
@@ -161,7 +177,6 @@ final class LayoutEditor: NSObject {
         covers[key]?.setFrame(r.insetBy(dx: -7, dy: -7), display: true)
         covers[key]?.contentView?.needsDisplay = true
     }
-
     func placeInsights(_ layout: Geometry) {
         let keys: [Piece] = [.garden, .monitor]
         let cal = frame(.calendar)
@@ -212,13 +227,24 @@ final class LayoutEditor: NSObject {
             put(.terminal, bounded(.terminal, R(x: x, y: top - 148, width: 285, height: 148), within: region))
         }
     }
-
     func restore() {
         let regions = NSScreen.screens.map { $0.visibleFrame }
         guard !regions.isEmpty else { return }
+        if !active { selectDisplays() }
         let layout = active ? staged : saved
+        let owners = active ? [:] : profiles.owners(displays)
+        // Keep a widget on its own screen even if a resolution change means
+        // its old coordinates now intersect another display.
+        func regionFor(_ key: Piece, _ r: R) -> R? {
+            if let owner = owners[key], let i = displays.firstIndex(where: { $0.id == owner }),
+                regions.indices.contains(i)
+            {
+                return regions[i]
+            }
+            return DisplayLayout.region(for: r, screens: regions)
+        }
         for (key, r) in layout {
-            guard let region = DisplayLayout.region(for: r, screens: regions) else { continue }
+            guard let region = regionFor(key, r) else { continue }
             put(key, bounded(key, r, within: region))
         }
         placeInsights(layout)
@@ -230,12 +256,12 @@ final class LayoutEditor: NSObject {
         let displaced = visible.filter { key in
             let r = layout[key] ?? frame(key)
             let box = key.isCard ? r.insetBy(dx: -8, dy: -4) : r
-            return !regions.contains(where: { $0.contains(box) })
+            return regionFor(key, r)?.contains(box) != true
         }
         var occupied = visible.filter { !displaced.contains($0) }.map(frame)
         for key in displaced {
             let r = layout[key] ?? frame(key)
-            guard let region = DisplayLayout.region(for: r, screens: regions) else { continue }
+            guard let region = regionFor(key, r) else { continue }
             let clamped = bounded(key, r, within: region)
             let smaller = bounded(key, R(origin: clamped.origin, size: key.minimum), within: region)
             let target =
@@ -246,25 +272,153 @@ final class LayoutEditor: NSObject {
         }
     }
 
+    private var history = PushHistory()
+    private var draftHistory = PushHistory()
+    private var dragBase: Geometry?
+    private var dragHistory = PushHistory()
+    private var lastInput: (Piece, R, Int?, P)?
+    private var motion: Timer?
+    private var targets = Geometry()
+    private let mode = NSPopUpButton(frame: .zero, pullsDown: false)
+    var smart: Bool { !prefs.bool(forKey: "freePlacement") }
+
+    func setSmart(_ enabled: Bool) {
+        prefs.set(!enabled, forKey: "freePlacement")
+        if active { hint() }
+        app.rebuild()
+    }
+    @objc private func chooseMode(_ sender: NSPopUpButton) { setSmart(sender.indexOfSelectedItem == 0) }
+
+    func startDrag() {
+        finishMotion()
+        var origin = staged
+        // Reset preview intentionally has no saved frames yet.
+        for key in covers.keys where origin[key] == nil { origin[key] = frame(key) }
+        dragBase = origin
+        dragHistory = draftHistory
+        lastInput = nil
+    }
+    func updateModifiers(_ flags: NSEvent.ModifierFlags) {
+        guard let (key, start, corner, delta) = lastInput else { return }
+        drag(key, start, corner, delta, flags.contains(.shift), free: flags.contains(.option))
+    }
+    func stopDrag() {
+        dragBase = nil
+        lastInput = nil
+        hint()
+    }
+
+    private func finishMotion() {
+        motion?.invalidate()
+        motion = nil
+        for (key, destination) in targets { put(key, destination) }
+        targets.removeAll()
+    }
+
+    private func stepMotion() {
+        for (key, destination) in targets {
+            let current = frame(key)
+            let dx = destination.minX - current.minX
+            let dy = destination.minY - current.minY
+            if max(abs(dx), abs(dy)) <= 2 {
+                put(key, destination)
+                targets[key] = nil
+            } else {
+                put(key, current.offsetBy(dx: round(dx * 0.46), dy: round(dy * 0.46)))
+            }
+        }
+        if targets.isEmpty { finishMotion() }
+    }
+
+    /// The dragged widget tracks the cursor. Peers follow the latest destination
+    /// from their current position, with no queued animations or idle timer.
+    private func preview(_ next: Geometry, root: Piece, animate: Bool) {
+        for (key, r) in next where covers[key] != nil && staged[key] != r {
+            if !animate || key == root || frame(key).size != r.size {
+                targets[key] = nil
+                put(key, r)
+            } else {
+                targets[key] = r
+            }
+        }
+        staged = next
+        if !targets.isEmpty && motion == nil {
+            let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.stepMotion() }
+            motion = timer
+            RunLoop.main.add(timer, forMode: .common)
+        }
+    }
+
+    private func resolve(
+        _ key: Piece, start: R, proposal: R, in region: R,
+        frames: Geometry, memory: inout PushHistory, automatic: Bool,
+        snap: Bool, corner: Int?, proportional: Bool
+    ) -> Geometry {
+        var next = frames
+        guard automatic else {
+            memory.forget(key)
+            next[key] = proposal
+            return next
+        }
+        let local = frames.filter { piece, box in
+            piece == key || (window(piece).isVisible && region.contains(P(x: box.midX, y: box.midY)))
+        }
+        var base = memory.resting(key, in: local)
+        if !region.contains(start) || !base.values.allSatisfy({ region.contains($0) }) { base = local }
+        if !region.contains(start) { base[key] = proposal }
+        let peers = Piece.allCases.compactMap { $0 == key ? nil : base[$0] }
+        var requested =
+            snap && proposal != start
+            ? SmartLayout.snap(proposal, against: peers, corner: corner, proportional: proportional)
+            : proposal
+        if snap, let home = base[key], abs(home.minX - proposal.minX) <= 3,
+            abs(home.minY - proposal.minY) <= 3, abs(home.width - proposal.width) <= 3,
+            abs(home.height - proposal.height) <= 3, corner != nil
+        {
+            requested = home
+        }
+        let target = bounded(key, requested, within: region)
+        guard
+            let result = SmartLayout.fit(
+                key, from: start, to: target, base: base, area: region,
+                bound: { self.bounded(key, $0, within: region) })
+        else { return frames }
+        next.merge(result) { _, new in new }
+        memory.record(key, base: base, result: result)
+        return next
+    }
+
     func resetPlacement(_ key: Piece) {
+        history.forget(key)
         if saved.removeValue(forKey: key) != nil { persist() }
     }
-
     func preset(_ key: Piece, size: NSSize) {
-        guard var r = saved[key] else { return }
+        guard let start = saved[key] else { return }
+        var r = start
         r.origin.y = r.maxY - size.height
         r.size = size
-        saved[key] = bounded(key, r, within: areaFor(P(x: r.midX, y: r.midY)))
+        let region = areaFor(P(x: start.midX, y: start.midY))
+        var memory = history
+        var frames = saved
+        for item in Piece.allCases where window(item).isVisible && frames[item] == nil {
+            frames[item] = frame(item)
+        }
+        saved = resolve(
+            key, start: start, proposal: bounded(key, r, within: region), in: region,
+            frames: frames, memory: &memory, automatic: smart && !NSEvent.modifierFlags.contains(.option),
+            snap: false, corner: 1, proportional: false)
+        history = memory
         persist()
     }
-
     func resetAll() {
+        history = PushHistory()
         saved.removeAll()
         persist()
         app.apply()
     }
-
-    func drag(_ key: Piece, _ start: R, _ corner: Int?, _ delta: P, _ proportional: Bool = false) {
+    func drag(
+        _ key: Piece, _ start: R, _ corner: Int?, _ delta: P, _ proportional: Bool = false, free: Bool = false
+    ) {
         guard active else { return }
         var r = start
         if let corner {
@@ -295,13 +449,22 @@ final class LayoutEditor: NSObject {
             r = r.offsetBy(dx: delta.x, dy: delta.y)
             r = bounded(key, r, within: areaFor(P(x: r.midX, y: r.midY)))
         }
-        staged[key] = r
+        let base = dragBase ?? staged
+        var memory = dragBase != nil ? dragHistory : draftHistory
+        if dragBase != nil { lastInput = (key, start, corner, delta) }
+        let region = areaFor(P(x: r.midX, y: r.midY))
+        let next = resolve(
+            key, start: start, proposal: r, in: region, frames: base, memory: &memory,
+            automatic: smart && !free, snap: true, corner: corner,
+            proportional: proportional || key == .clock || key == .shelf)
+        draftHistory = memory
         dirty = true
-        put(key, r)
+        let animate = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && !testing
+        preview(next, root: key, animate: animate)
         describe(key)
+        if smart && free { info.stringValue = "⌥ 자유 배치" }
     }
-
-    /// Capture a working copy. Dragging changes the preview, while only Save commits it.
+    /// Only Save commits the preview to the active display profile.
     func begin() {
         guard !active else { return }
         app.console.collapse()
@@ -309,6 +472,7 @@ final class LayoutEditor: NSObject {
         active = true
         dirty = false
         staged = saved
+        draftHistory = history
         for key in Piece.allCases where window(key).isVisible {
             let panel = window(key)
             staged[key] = frame(key)
@@ -340,20 +504,20 @@ final class LayoutEditor: NSObject {
         showBar()
         app.rebuild()
     }
-
     func bringForward(_ key: Piece) {
         window(key).orderFrontRegardless()
         covers[key]?.orderFrontRegardless()
     }
-
     func describe(_ key: Piece) {
         let r = frame(key)
         info.stringValue = "\(key.label)    \(Int(r.width)) × \(Int(r.height)) pt"
     }
-
-    func hint() { info.stringValue = "끌어서 이동   ·   모서리로 크기 조절" }
+    func hint() {
+        mode.selectItem(at: smart ? 0 : 1)
+        info.stringValue = smart ? "⌥ 누르는 동안 자유 배치" : "모서리를 끌어 크기 조절"
+    }
     private func showBar() {
-        let rect = R(x: round(area.midX - 222), y: area.minY + 16, width: 444, height: 52)
+        let rect = R(x: round(area.midX - 274), y: area.minY + 16, width: 548, height: 52)
         let p = EditBar(contentRect: rect, styleMask: [.borderless], backing: .buffered, defer: false)
         p.editor = self
         p.isReleasedWhenClosed = false
@@ -374,14 +538,22 @@ final class LayoutEditor: NSObject {
             return true
         }
         p.contentView = base
-        info.frame = R(x: 17, y: 16, width: 215, height: 19)
+        mode.removeAllItems()
+        mode.addItems(withTitles: ["스마트 배치", "자유 배치"])
+        mode.frame = R(x: 12, y: 12, width: 124, height: 28)
+        mode.target = self
+        mode.action = #selector(chooseMode(_:))
+        mode.setAccessibilityLabel("위젯 배치 방식")
+        mode.toolTip = "스마트 배치에서는 주변 위젯이 자동으로 자리를 옮깁니다."
+        base.addSubview(mode)
+        info.frame = R(x: 144, y: 16, width: 186, height: 19)
         info.textColor = .white
         info.font = NSFont.systemFont(ofSize: 12.5, weight: .medium)
         hint()
         base.addSubview(info)
         for (title, x, w, action) in [
-            ("초기화", 231, 68, #selector(resetPreview)), ("취소", 301, 60, #selector(cancel)),
-            ("완료", 363, 68, #selector(save)),
+            ("초기화", 335, 68, #selector(resetPreview)), ("취소", 405, 60, #selector(cancel)),
+            ("완료", 467, 68, #selector(save)),
         ] {
             let button = NSButton(title: title, target: self, action: action)
             button.frame = R(x: x, y: 10, width: w, height: 32)
@@ -392,9 +564,11 @@ final class LayoutEditor: NSObject {
         if !testing { NSApp.activate(ignoringOtherApps: true) }
         p.makeKeyAndOrderFront(nil)
     }
-
     @objc func resetPreview() {
         guard active else { return }
+        finishMotion()
+        stopDrag()
+        draftHistory = PushHistory()
         staged.removeAll()
         app.arrange()
         app.shelf.place()
@@ -405,14 +579,16 @@ final class LayoutEditor: NSObject {
         dirty = true
         hint()
     }
-
     @objc func save() { end(true) }
     @objc func cancel() { end(false) }
     private func end(_ commit: Bool) {
         guard active else { return }
+        finishMotion()
+        stopDrag()
         active = false
-        if commit && dirty {
+        if commit && dirty && displays == WidgetDisplay.current() {
             saved = staged
+            history = draftHistory
             persist()
         }
         bar?.orderOut(nil)
@@ -433,8 +609,95 @@ final class LayoutEditor: NSObject {
 
 #if DESKKITTY_TESTS
     extension LayoutEditor {
+        private func checkSmartGesture() {
+            guard testing, area.width >= 1300, area.height >= 790 else { return }
+            let initial = saved
+            let y = area.maxY - 24
+            let x = area.minX + 32
+            let first: Geometry = [
+                .clock: R(x: x, y: y - 300, width: 581, height: 300),
+                .calendar: R(x: x - 2, y: y - 376, width: 305, height: 60),
+                .weather: R(x: x + 325, y: y - 376, width: 141, height: 62),
+                .reminders: R(x: x - 1, y: y - 520, width: 289, height: 130),
+            ]
+            saved = first
+            let second = NSScreen.screens.dropFirst().first?.visibleFrame
+            let right = second ?? area
+            let col = right.minX + (second == nil ? 880 : 32)
+            var top = right.maxY - 24
+            for key in [Piece.monitor, .garden, .terminal, .shelf] {
+                let size = frame(key).size
+                saved[key] = R(x: col, y: top - size.height, width: size.width, height: size.height)
+                top -= size.height + 16
+            }
+            persist()
+            app.apply()
+            let original = saved
+            begin()
+            precondition(smart && mode.indexOfSelectedItem == 0)
+            precondition(
+                info.intrinsicContentSize.width <= info.frame.width && mode.frame.maxX < info.frame.minX)
+            startDrag()
+            let clock = frame(.clock)
+            drag(.clock, clock, 1, P(x: 193, y: -100))
+            let pushed = staged
+            for key in [Piece.calendar, .weather, .reminders] {
+                precondition(frame(key) == first[key]!.offsetBy(dx: 0, dy: -100))
+            }
+            for key in [Piece.monitor, .garden, .terminal, .shelf] {
+                precondition(staged[key] == original[key])
+            }
+            preview(original, root: .clock, animate: true)
+            stepMotion()
+            let midway = frame(.calendar).minY
+            precondition(midway > pushed[.calendar]!.minY && midway < first[.calendar]!.minY)
+            preview(pushed, root: .clock, animate: true)
+            for _ in 0..<20 where motion != nil { stepMotion() }
+            precondition(motion == nil && frame(.calendar) == pushed[.calendar])
+            updateModifiers(.option)
+            precondition(frame(.calendar) == first[.calendar] && frame(.clock).intersects(frame(.calendar)))
+            updateModifiers([])
+            precondition(staged == pushed)
+            drag(.clock, clock, 1, .zero)
+            precondition(staged == original)
+            drag(.clock, clock, 1, P(x: 193, y: -100))
+            stopDrag()
+            save()
+            precondition(saved == pushed)
+            let archive = try! JSONEncoder().encode(profiles)
+            profiles = try! JSONDecoder().decode(ScreenProfiles.self, from: archive)
+            history = profiles.history(on: displays)
+            begin()
+            startDrag()
+            drag(.clock, frame(.clock), 1, P(x: -193, y: 100))
+            precondition(staged == original)
+            cancel()
+            precondition(saved == pushed && frame(.calendar) == pushed[.calendar])
+            preset(.clock, size: clock.size)
+            app.apply()
+            precondition(saved == original)
+            begin()
+            mode.selectItem(at: 1)
+            chooseMode(mode)
+            precondition(!smart && info.intrinsicContentSize.width <= info.frame.width)
+            startDrag()
+            drag(.clock, clock, 1, P(x: 193, y: -100))
+            precondition(frame(.calendar) == first[.calendar])
+            stopDrag()
+            mode.selectItem(at: 0)
+            chooseMode(mode)
+            cancel()
+            precondition(smart && saved == original)
+            print("PASS interrupted animated preview, immediate preview, mode selector and rollback")
+            history = PushHistory()
+            saved = initial
+            persist()
+            app.apply()
+            print("PASS smart drag, Option bypass, reverse, cancel, persisted preset and display isolation")
+        }
         func runChecks() {
             guard testing else { return }
+            ScreenProfiles.checkLayouts()
             func require(_ flag: Bool, _ line: Int = #line) {
                 if !flag {
                     print("Editor test failure", line)
@@ -444,7 +707,10 @@ final class LayoutEditor: NSObject {
             func boxes() -> Geometry {
                 Dictionary(uniqueKeysWithValues: Piece.allCases.map { ($0, frame($0)) })
             }
+            SmartLayout.check()
+            checkSmartGesture()
             let initial = boxes()
+            setSmart(false)
             begin()
             require(active && covers.count == Piece.allCases.count && bar?.isVisible == true)
             for key in Piece.allCases {
@@ -481,6 +747,7 @@ final class LayoutEditor: NSObject {
             require(
                 app.timeWidget.ignoresMouseEvents && !app.compact.windows[0].ignoresMouseEvents
                     && !app.shelf.panel.ignoresMouseEvents)
+            setSmart(true)
             print("PASS independent move/resize, boundaries, save, restore, cancel and reset")
         }
     }

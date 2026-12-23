@@ -84,7 +84,10 @@ final class ReminderFeed: NSObject {
                         if x != y { return x < y }
                         return (a.creationDate ?? .distantPast) > (b.creationDate ?? .distantPast)
                     }
-                    titles = sorted.prefix(min(5, mode)).map { item in
+                    let height = NSScreen.screens.map { $0.visibleFrame.height }.max() ?? 0
+                    let limit = ReminderList.titleLimit(
+                        mode: mode, screenHeight: max(height, self.card?.tileRect.height ?? 0))
+                    titles = sorted.prefix(limit).map { item in
                         let t = (item.title ?? "").components(separatedBy: .newlines).joined(separator: " ")
                             .trimmingCharacters(in: .whitespaces)
                         return t.isEmpty ? "제목 없음" : t

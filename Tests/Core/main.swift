@@ -90,6 +90,8 @@ try checkRecovery()
 checkDisplays()
 testGarden()
 testMemoryPressure()
+ScreenProfiles.checkLayouts()
+SmartLayout.check()
 if let path = CommandLine.arguments.dropFirst().first {
     let page = try String(contentsOfFile: path, encoding: .utf8)
     guard let result = Garden.parse(page) else { fatalError("Unsupported public graph") }

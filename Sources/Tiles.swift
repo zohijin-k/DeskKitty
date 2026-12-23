@@ -122,7 +122,7 @@ final class TileContent: NSView {
         }
         let lower = min(actual.width / ref.width, actual.height / ref.height)
         let grow = min(actual.width / (ref.width * 1.18), actual.height / (ref.height * 1.45))
-        let scale = min(lower, max(1, grow))
+        let scale: CGFloat = kind == 2 ? 1 : min(lower, max(1, grow))
         let tileRect = R(x: 8, y: 4, width: actual.width / scale, height: actual.height / scale)
         let bounds = tileRect.insetBy(dx: -8, dy: -4)
         context.translateBy(x: 8 - 8 * scale, y: 4 - 4 * scale)
@@ -168,11 +168,8 @@ final class TileContent: NSView {
             ctx.restoreGState()
         }
         if kind == 2 && bounds.height > 120 {
-            let lineWidth = tileRect.width - 49
-            let top = tileRect.maxY
-            let dense = lines.count > 2 && tileRect.height < 155
-            let header = top - (dense ? 18 : 25)
-            let separator = top - (dense ? 35 : 47)
+            let header = tileRect.maxY - 18
+            let separator = tileRect.maxY - 33
             let mid = tileRect.midX
             text("미리 알림", 53, header, 14, .bold)
             pill(R(x: 23, y: separator, width: tileRect.width - 30, height: 0.7), 0.35, color(0xffffff, 0.25))
@@ -186,57 +183,8 @@ final class TileContent: NSView {
                         n == 0 ? "checkmark.circle" : "checklist", mid, contentMid + 12, 23,
                         n == 0 ? color(0xb3edd6) : .white)
                     text(n == 0 ? "모두 완료" : "남은 할 일", mid, contentMid - 18, 13, .medium)
-                } else if lines.count > 2 {
-                    let visible = lines.prefix(5)
-                    let colors = [0xffbfab, 0x9be1ff, 0xb3edd6, 0xffdf92, 0xd9c2ff]
-                    let available = separator - tileRect.minY - (dense ? 8 : 14)
-                    let step = min(31, available / CGFloat(visible.count))
-                    let font = NSFont.systemFont(ofSize: dense ? 11.8 : 13, weight: .medium)
-                    let style = NSMutableParagraphStyle()
-                    style.lineBreakMode = .byTruncatingTail
-                    let attrs: [NSAttributedString.Key: Any] = [
-                        .font: font, .foregroundColor: C.white, .paragraphStyle: style,
-                    ]
-                    for (i, title) in visible.enumerated() {
-                        let y = separator - (dense ? 3 : 6) - (CGFloat(i) + 0.5) * step
-                        let h = min(step, ceil((title as NSString).size(withAttributes: attrs).height) + 1)
-                        let diameter: CGFloat = dense ? 8 : 10
-                        pill(
-                            R(x: 29 - diameter / 2, y: y - diameter / 2, width: diameter, height: diameter),
-                            diameter / 2, .clear, color(colors[i]), 1.45)
-                        (title as NSString).draw(
-                            in: R(x: 42, y: y - h / 2, width: lineWidth, height: h), withAttributes: attrs)
-                    }
                 } else {
-                    let short = tileRect.height < 155
-                    let font = NSFont.systemFont(
-                        ofSize: short && lines.count > 1 ? 12.5 : 13.5, weight: .medium)
-                    let style = NSMutableParagraphStyle()
-                    style.lineBreakMode = .byWordWrapping
-                    style.lineSpacing = short ? 0 : 1.5
-                    let attrs: [NSAttributedString.Key: Any] = [
-                        .font: font, .foregroundColor: C.white, .paragraphStyle: style,
-                    ]
-                    let options: NSString.DrawingOptions = [
-                        .usesLineFragmentOrigin, .truncatesLastVisibleLine, .usesFontLeading,
-                    ]
-                    let space = tileRect.height - 65
-                    let gap: CGFloat = short ? 7 : 15
-                    let limit = lines.count == 1 ? space : (space - gap) / 2
-                    var y = top - 57
-                    for (i, title) in lines.prefix(2).enumerated() {
-                        let label = title as NSString
-                        let extent = label.boundingRect(
-                            with: NSSize(width: lineWidth, height: 1000), options: options, attributes: attrs)
-                        let height = min(limit, ceil(extent.height) + 1)
-                        if lines.count == 1 { y = contentMid + height / 2 }
-                        let tint = color(i == 0 ? 0xffbfab : 0x9be1ff)
-                        pill(R(x: 24, y: y - 13, width: 10, height: 10), 5, .clear, tint, 1.7)
-                        label.draw(
-                            with: R(x: 42, y: y - height, width: lineWidth, height: height), options: options,
-                            attributes: attrs)
-                        y -= height + gap
-                    }
+                    ReminderList.draw(lines, in: tileRect)
                 }
             } else {
                 icon("list.bullet", Double(tileRect.maxX) - 29, header, 15)
