@@ -10,3 +10,6 @@ xcuserdata/
 .env*
 *.p12
 *.mobileprovision
+windows/**/bin/
+windows/**/obj/
+windows/out/

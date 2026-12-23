@@ -1,0 +1,61 @@
+name: Windows
+on:
+  push:
+    branches: [main, windows]
+    paths: ["windows/**", ".github/workflows/windows.yml"]
+  pull_request:
+    paths: ["windows/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: windows
+    shell: pwsh
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Layout, timer, parser and recovery tests
+        run: |
+          dotnet --version
+          dotnet run --project Tests -c Release
+      - name: Check widgets on a real desktop
+        run: |
+          dotnet publish App -c Release -r win-x64 --self-contained -p:DeskKittyTests=true -o out/checks
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "resolution unchanged: $_" }
+          $p = Start-Process out/checks/DeskKitty.exe -ArgumentList "out/pictures" -PassThru
+          if (-not $p.WaitForExit(420000)) { $p.Kill($true); Write-Host "timed out" }
+          Get-Content out/pictures/checks.txt
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures-${{ matrix.os }}
+          path: windows/out/pictures
+      - name: Build the app and the installer
+        run: ./package.ps1
+      - name: Install, start, quit and uninstall
+        run: ./smoke.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: DeskKitty-${{ matrix.os }}
+          path: |
+            windows/out/DeskKitty-Windows*
+            windows/out/SHA256SUMS
+            windows/out/installed.png
