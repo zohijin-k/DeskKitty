@@ -50,6 +50,7 @@ internal sealed class CommandJob
     }
 
     // The command arrives through standard input, which has no length limit and needs no quoting.
+    // -EncodedCommand is avoided because Windows PowerShell 5.1 then writes errors as XML.
     // Only the resulting directory is returned. No profile, history or files on disk.
     private string Script => $$"""
         $ProgressPreference = 'SilentlyContinue'
@@ -76,7 +77,7 @@ internal sealed class CommandJob
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
             StandardInputEncoding = new UTF8Encoding(false), StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
         };
-        foreach (var a in new[] { "-NoLogo", "-NoProfile", "-NonInteractive", "-OutputFormat", "Text", "-EncodedCommand", Convert.ToBase64String(Encoding.Unicode.GetBytes(Script)) })
+        foreach (var a in new[] { "-NoLogo", "-NoProfile", "-NonInteractive", "-OutputFormat", "Text", "-Command", Script })
             start.ArgumentList.Add(a);
         start.Environment["NO_COLOR"] = "1";
         start.Environment["TERM"] = "dumb";

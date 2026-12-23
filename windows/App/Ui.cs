@@ -45,6 +45,9 @@ internal static class Menus
             if (PresentationSource.FromVisual(menu) is HwndSource source) Native.SetForegroundWindow(source.Handle);
         };
         menu.IsOpen = true;
+#if DESKKITTY_TESTS
+        Checks.Suite.Menu = menu;
+#endif
         return menu;
     }
 }
@@ -67,6 +70,7 @@ internal sealed class IconButton : Button
 
     public IconButton(Geometry icon, string name, Action action, double size = 17)
     {
+        SetResourceReference(StyleProperty, typeof(Button)); // Implicit styles skip derived types.
         Content = new Viewbox { Width = size, Height = size, Child = new Canvas { Width = 24, Height = 24, Children = { shape } } };
         Background = Brushes.Transparent;
         Padding = new(0);

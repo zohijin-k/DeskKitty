@@ -21,6 +21,7 @@ namespace DeskKitty.Checks;
 internal static class Suite
 {
     public static Action<Sheet>? OnSheet;
+    public static ContextMenu? Menu;
     private static string output = "";
     private static int failures;
 
@@ -73,10 +74,12 @@ internal static class Suite
                 Say((failures == before ? "PASS " : "FAILED ") + name);
             }
             Step("settings and displays", Start);
+            Step("Show desktop without widgets", () => WithApplication(ShowDesktopAlone));
             Step("first launch arrangement", () => { kitty = new(); FirstRun(kitty); });
             if (kitty is not null)
             {
-                Step("windows stay between the desktop and applications", () => Layers(kitty));
+                Step("windows stay between the desktop and applications", () => WithApplication(w => Layers(kitty, w)));
+                Step("mouse and keyboard", () => WithApplication(w => Hands(kitty, w)));
                 Step("terminal", () => Terminal(kitty));
                 Step("folders", () => Folders(kitty));
                 Step("layout editor", () => Editing(kitty));
@@ -163,7 +166,7 @@ internal static class Suite
         }
     }
 
-    private static void Layers(Kitty kitty)
+    private static void WithApplication(Action<nint> work)
     {
         var app = Process.Start(new ProcessStartInfo("cmd.exe", "/k title DeskKitty-Check") { UseShellExecute = true })!;
         try
@@ -174,6 +177,36 @@ internal static class Suite
             Native.SetForegroundWindow(window);
             Native.SetWindowPos(window, 0, 500, 120, 900, 500, 0x40);
             Wait(1.2);
+            work(window);
+        }
+        finally { app.Kill(true); }
+        Wait(0.5);
+    }
+
+    private static void WinD()
+    {
+        foreach (var (key, up) in new[] { (0x5B, 0), (0x44, 0), (0x44, 2), (0x5B, 2) }) keybd_event((byte)key, 0, (uint)up, 0);
+        Wait(1.8);
+    }
+
+    private static string State(nint window) =>
+        $"application {(Native.IsIconic(window) ? "minimized" : "open")}, foreground {ClassOf(Native.GetForegroundWindow())}";
+
+    /// <summary>How this machine behaves by itself, to tell our mistakes from the system's.</summary>
+    private static void ShowDesktopAlone(nint window)
+    {
+        WinD();
+        Say($"  Win+D: {State(window)}");
+        WinD();
+        Say($"  Win+D again: {State(window)}");
+        restores = !Native.IsIconic(window);
+    }
+
+    private static bool restores;
+
+    private static void Layers(Kitty kitty, nint window)
+    {
+        {
             Under(kitty, window, "application open");
             Screen("03-application");
             kitty.Terminal.Focus(true);
@@ -182,9 +215,7 @@ internal static class Suite
 
             for (var round = 0; round < 2; round++)
             {
-                dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
-                shell.ToggleDesktop();
-                Wait(1.5);
+                WinD();
                 Under(kitty, 0, "show desktop");
                 foreach (var key in Pieces.All.Where(Settings.Now.Shows))
                 {
@@ -192,18 +223,142 @@ internal static class Suite
                     Native.DwmGetWindowAttribute(kitty.Window(key).Handle, 14, out var cloaked, 4);
                     Check(cloaked == 0, $"{key} cloaked");
                 }
-                Say($"  show desktop: application minimized {Native.IsIconic(window)}, foreground {ClassOf(Native.GetForegroundWindow())}");
+                Say($"  Win+D: {State(window)}");
                 if (round == 0) Screen("04-show-desktop");
-                shell.ToggleDesktop();
-                Wait(1.5);
+                WinD();
+                Say($"  Win+D again: {State(window)}");
+                Check(!restores || !Native.IsIconic(window), "Win+D restores the application");
+                ShowWindow(window, 9);
                 Native.SetForegroundWindow(window);
                 Wait(1);
                 Under(kitty, window, "desktop restored");
             }
             Screen("05-restored");
         }
-        finally { app.Kill(true); }
+    }
+
+    // Real input
+
+    [DllImport("user32.dll")] private static extern bool ShowWindow(nint h, int command);
+    [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, uint flags, nuint extra);
+    [DllImport("user32.dll")] private static extern void mouse_event(uint flags, int x, int y, uint data, nuint extra);
+    [DllImport("user32.dll")] private static extern nint WindowFromPoint(Native.POINT p);
+    [DllImport("user32.dll")] private static extern nint GetAncestor(nint h, uint flags);
+    [DllImport("user32.dll")] private static extern uint SendInput(uint count, INPUT[] inputs, int size);
+
+    [StructLayout(LayoutKind.Explicit, Size = 40)]
+    private struct INPUT
+    {
+        [FieldOffset(0)] public int Type;
+        [FieldOffset(8)] public ushort Key;
+        [FieldOffset(10)] public ushort Scan;
+        [FieldOffset(12)] public uint Flags;
+    }
+
+    private static Native.POINT Pixel(FrameworkElement view, double x, double y)
+    {
+        var p = view.PointToScreen(new(x, y));
+        return new() { X = (int)p.X, Y = (int)p.Y };
+    }
+
+    private static nint At(Native.POINT p) => GetAncestor(WindowFromPoint(p), 2);
+
+    private static void Click(Native.POINT p, bool right = false)
+    {
+        SetCursorPos(p.X, p.Y);
+        Wait(0.15);
+        mouse_event(right ? 8u : 2u, 0, 0, 0, 0);
+        Wait(0.05);
+        mouse_event(right ? 16u : 4u, 0, 0, 0, 0);
+        Wait(0.6);
+    }
+
+    private static void Key(byte key)
+    {
+        keybd_event(key, 0, 0, 0);
+        keybd_event(key, 0, 2, 0);
+        Wait(0.4);
+    }
+
+    private static void Write(string text)
+    {
+        var inputs = text.SelectMany(c => new[] { 4u, 6u }.Select(f => new INPUT { Type = 1, Scan = c, Flags = f })).ToArray();
+        SendInput((uint)inputs.Length, inputs, 40);
         Wait(0.5);
+    }
+
+    private static Native.POINT Middle(WidgetWindow w)
+    {
+        Native.GetWindowRect(w.Handle, out var r);
+        return new() { X = (r.Left + r.Right) / 2, Y = (r.Top + r.Bottom) / 2 };
+    }
+
+    /// <summary>Uses widgets the way a person does, first over an open application and then after Win+D.</summary>
+    private static void Hands(Kitty kitty, nint window)
+    {
+        if (At(Middle(kitty.Window(Piece.Clock))) != kitty.Window(Piece.Clock).Handle)
+        {
+            Say($"  skipped: {ClassOf(At(Middle(kitty.Window(Piece.Clock))))} covers the desktop");
+            return;
+        }
+        var t = kitty.Terminal;
+        foreach (var raised in new[] { false, true })
+        {
+            var when = raised ? "after Win+D" : "over an application";
+            if (raised) WinD();
+            Click(Pixel(t, t.ActualWidth / 2, 55));
+            Write("echo '안녕 고양이'");
+            Check(t.Draft == "echo '안녕 고양이'", $"{when}: typed into the terminal: {t.Draft}, {State(window)}");
+            Key(0x0D);
+            Wait(15, () => !t.Busy);
+            Check(t.LogText.Contains("\r\n안녕 고양이") || t.LogText.Contains("\n안녕 고양이"), $"{when}: {t.LogText}");
+            t.Toggle();
+            Wait(0.6);
+            Check(At(Middle(t.Window)) == t.Window.Handle, $"{when}: the large terminal is in front");
+            foreach (var key in Pieces.All.Where(k => k != Piece.Terminal && Settings.Now.Shows(k)))
+                Check(Depth(kitty.Window(key).Handle) > Depth(t.Window.Handle), $"{when}: {key} covers the large terminal");
+            Screen(raised ? "06-terminal-raised" : "06-terminal-large");
+            Key(0x1B);
+            Check(!t.Expanded, $"{when}: Esc closes the large terminal");
+            t.Clear();
+
+            Click(Pixel(kitty.Clock, kitty.Clock.ActualWidth / 4, 40), true);
+            Check(Menu is { IsOpen: true }, $"{when}: menu opens");
+            if (Menu is { IsOpen: true } menu)
+            {
+                var group = menu.Items.OfType<MenuItem>().First(i => (string)i.Header == "위젯 설정");
+                SetCursorPos(Pixel(group, 60, 12).X, Pixel(group, 60, 12).Y);
+                Wait(0.9);
+                Check(group.IsSubmenuOpen, $"{when}: submenu opens");
+                Screen(raised ? "09-menu-raised" : "09-menu");
+                Click(new() { X = 500, Y = 900 });
+                Check(!menu.IsOpen, $"{when}: a click elsewhere closes the menu");
+            }
+            if (raised) Under(kitty, 0, when);
+
+            Click(Pixel(kitty.Todo, 60, 60));
+            var todo = kitty.TodoWindow;
+            Check(todo is { IsVisible: true } && At(Middle(todo)) == todo.Handle, $"{when}: the to-do window is in front");
+            Write("우유 사기" + (raised ? " 2" : ""));
+            Key(0x0D);
+            Check(kitty.Todos.Open.Any(i => i.Title == "우유 사기" + (raised ? " 2" : "")), $"{when}: added a to-do");
+            Screen(raised ? "10-todo-raised" : "10-todo");
+            Key(0x1B);
+            Check(todo is { IsVisible: false }, $"{when}: Esc closes the to-do window");
+
+            var play = kitty.Focus.Button(1);
+            Click(Pixel(kitty.Focus, play.X + play.Width / 2, play.Y + play.Height / 2));
+            Check(kitty.Focus.Session.Running, $"{when}: pomodoro starts");
+            Click(Pixel(kitty.Focus, play.X + play.Width / 2, play.Y + play.Height / 2));
+            Check(!kitty.Focus.Session.Running, $"{when}: pomodoro pauses");
+            kitty.Focus.Press(0, DateTime.UtcNow);
+            Under(kitty, 0, when);
+        }
+        kitty.Todos.Items.RemoveAll(i => i.Title.StartsWith("우유 사기"));
+        ShowWindow(window, 9);
+        Native.SetForegroundWindow(window);
+        Wait(1);
+        Under(kitty, window, "after using widgets");
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowTextW(nint h, System.Text.StringBuilder text, int max);
@@ -347,7 +502,8 @@ internal static class Suite
         editor.Drag(Piece.Clock, clock, 0, -60, 40, display, false, false);
         var grown = editor.Frame(Piece.Clock);
         Check(grown.W > clock.W && Math.Abs(grown.Right - clock.Right) <= 1 && Math.Abs(grown.Y - clock.Y) <= 1, $"{clock} {grown}");
-        Check(editor.Frame(Piece.Calendar).Y > before[Piece.Calendar].Y, "calendar pushed down");
+        foreach (var key in shown.Where(k => k != Piece.Clock && !clock.Intersects(before[k]) && grown.Intersects(before[k])))
+            Check(editor.Frame(key) != before[key], $"{key} makes room: {before[key]} for {grown}");
         Check(shown.All(a => shown.All(b => a >= b || !editor.Frame(a).Intersects(editor.Frame(b)) || before[a].Intersects(before[b]))), "no new overlap");
         editor.Drag(Piece.Clock, clock, 0, -60, 40, display, false, true);
         Check(editor.Frame(Piece.Calendar) == before[Piece.Calendar], "Alt leaves neighbours alone");
@@ -415,16 +571,8 @@ internal static class Suite
 
     private static void MenusAndDialogs(Kitty kitty)
     {
-        SetCursorPos((int)(Displays.Primary.Work.Right * Displays.Primary.Scale) - 700, (int)(Displays.Primary.Work.Bottom * Displays.Primary.Scale) - 40);
         var menu = Menus.Open(kitty.MenuItems());
-        Wait(0.6);
-        Check(menu.IsOpen);
-        var group = menu.Items.OfType<MenuItem>().First(i => (string)i.Header == "위젯 설정");
-        group.IsSubmenuOpen = true;
-        Wait(0.4);
-        ((MenuItem)group.Items[0]!).IsSubmenuOpen = true;
-        Wait(0.6);
-        Screen("09-menu");
+        Wait(0.3);
         menu.IsOpen = false;
         Wait(0.3);
         // Opening a menu from any item must not throw while building the lists.
@@ -433,12 +581,12 @@ internal static class Suite
 
         kitty.OpenTodos();
         Wait(0.6);
-        Check(kitty.TodoWindow!.IsActive, "to-do window is active");
+        Check(kitty.TodoWindow!.IsVisible, "to-do window is visible");
         kitty.TodoWindow.Add("새로 추가한 일");
         Check(kitty.Todos.Open.Any(i => i.Title == "새로 추가한 일") && File.ReadAllText(Store.At("todo.json")).Contains("새로 추가한 일"));
         kitty.Todos.Items[1].Done = DateTime.Now;
         Wait(0.3);
-        Screen("10-todo");
+        Screen("10-todo-done");
         kitty.TodoWindow.Hide();
 
         void Answer(bool accept, string? picture = null) => OnSheet = s => s.Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>

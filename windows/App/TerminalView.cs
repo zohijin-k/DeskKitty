@@ -89,7 +89,7 @@ internal sealed class TerminalView : Decorator
             prompt.Children.Add(element);
         }
 
-        log.Document = new(lines) { PagePadding = new(0) };
+        log.Document = new(lines) { PagePadding = new(0), FontFamily = Paint.Mono, FontSize = 12.5, TextAlignment = TextAlignment.Left };
         log.Margin = new(16, 8, 8, 0);
         var rule = new Border { Height = 0.8, Background = Paint.Brush(Paint.White, 0.22), Margin = new(15, 0, 15, 0) };
         DockPanel.SetDock(header, Dock.Top);
