@@ -2,6 +2,7 @@ name: Windows
 on:
   push:
     branches: [main, windows]
+    tags: ["v*-windows.*"]
     paths: ["windows/**", ".github/workflows/windows.yml"]
   pull_request:
     paths: ["windows/**", ".github/workflows/windows.yml"]
@@ -75,3 +76,39 @@ jobs:
             windows/out/DeskKitty-Windows*
             windows/out/SHA256SUMS
             windows/out/installed.png
+  # Pushing a tag such as v1.4.0-windows.1 publishes a pre-release, so the macOS release stays "Latest".
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [widgets, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish the tested files
+        run: |
+          gh run download "$GITHUB_RUN_ID" -n DeskKitty-Windows -D files
+          cd files
+          sed -i 's/\r$//' SHA256SUMS
+          sha256sum -c SHA256SUMS
+          gh release create "$TAG" DeskKitty-Windows-Setup.exe DeskKitty-Windows.zip SHA256SUMS --verify-tag \
+            --prerelease --latest=false --title "DeskKitty for Windows ${TAG%%-*} (미리보기)" --notes-file ../docs/release-notes.md
+      - name: Download the public files again
+        run: |
+          mkdir public && cd public
+          for f in DeskKitty-Windows-Setup.exe DeskKitty-Windows.zip SHA256SUMS; do
+            curl -fsSLO --retry 5 --retry-all-errors "https://github.com/$GH_REPO/releases/download/$TAG/$f"
+          done
+          sha256sum -c SHA256SUMS
+          gh release list
