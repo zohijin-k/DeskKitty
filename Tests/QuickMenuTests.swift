@@ -4,7 +4,7 @@ extension DeskApp {
     func checkQuickMenu() {
         guard testing, let menu = status.menu else { return }
         precondition(menu.items.count == 5 && menu.items[1].isSeparatorItem)
-        precondition(menu.items[0].title == "DeskKitty  ·  위젯 8개")
+        precondition(menu.items[0].title == "DeskKitty  ·  위젯 9개")
         precondition(menu.items[0].view?.frame.size == NSSize(width: 254, height: 44))
         precondition(menu.items.suffix(3).map(\.title) == ["위젯 자유 편집…", "위젯 관리", "더 보기"])
         precondition(menu.items.suffix(3).allSatisfy { $0.image != nil })
@@ -21,14 +21,20 @@ extension DeskApp {
         precondition(layout.item(withTitle: "배치 방식")?.submenu?.item(withTitle: "스마트 배치")?.state == .on)
         precondition(
             widgets.item(withTitle: "미리 알림 미리보기")?.submenu?.item(withTitle: "위젯 높이에 맞춤")?.state == .off)
+        for expected in [false, true] {
+            let row = status.menu!.items[3].submenu!.item(withTitle: "포모도로 알림음") as! Choice
+            precondition(row.state == (expected ? .off : .on))
+            row.performChoice()
+            precondition(prefs.bool(forKey: FocusChime.key) == expected)
+        }
         let toggle = widgets.item(withTitle: "시스템 모니터") as! Choice
         toggle.performChoice()
-        precondition(status.menu!.items[0].title.hasSuffix("7개"))
-        (status.menu!.items[3].submenu!.item(withTitle: "시스템 모니터") as! Choice).performChoice()
         precondition(status.menu!.items[0].title.hasSuffix("8개"))
+        (status.menu!.items[3].submenu!.item(withTitle: "시스템 모니터") as! Choice).performChoice()
+        precondition(status.menu!.items[0].title.hasSuffix("9개"))
         (status.menu!.items[2] as! Choice).performChoice()
         precondition(editor.active && status.menu!.items[0].title.contains("편집 중"))
-        precondition(status.menu!.items[4].submenu!.numberOfItems == 10)
+        precondition(status.menu!.items[4].submenu!.numberOfItems == 11)
         (status.menu!.items[3] as! Choice).performChoice()
         precondition(!editor.active && status.menu!.numberOfItems == 5)
         print("PASS compact menu, header, toggles, edit/cancel, submenus and quit shortcut")

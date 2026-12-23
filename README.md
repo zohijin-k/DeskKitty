@@ -5,7 +5,7 @@
 
 ## 위젯 한눈에 보기
 
-위젯 8개와 화면 왼쪽에서 열리는 보조 Dock입니다. 각 이미지를 누르면 크게 볼 수 있습니다.
+위젯 9개와 화면 왼쪽에서 열리는 보조 Dock입니다. 각 이미지를 누르면 크게 볼 수 있습니다.
 
 <table>
   <tr>
@@ -21,7 +21,10 @@
   <tr>
     <td align="center" width="33%"><a href="docs/widgets/folders.jpg"><img src="docs/widgets/folders.jpg" width="300" alt="예시 폴더 세 개를 가로로 정리한 보관함"></a><br><strong>폴더 보관함</strong></td>
     <td align="center" width="33%"><a href="docs/widgets/terminal.jpg"><img src="docs/widgets/terminal.jpg" width="300" alt="예시 명령과 실행 결과가 있는 터미널"></a><br><strong>터미널</strong></td>
-    <td align="center" width="33%"><a href="docs/widgets/dock.jpg"><img src="docs/widgets/dock.jpg" width="300" alt="시계 왼쪽에 펼친 보조 Dock과 앱 아이콘"></a><br><strong>보조 Dock</strong></td>
+    <td align="center" width="33%"><a href="docs/widgets/focus.jpg"><img src="docs/widgets/focus.jpg" width="300" alt="Focus 1회차 25분과 조작 버튼 세 개가 있는 포모도로"></a><br><strong>포모도로</strong></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="3"><a href="docs/widgets/dock.jpg"><img src="docs/widgets/dock.jpg" width="300" alt="시계 왼쪽에 펼친 보조 Dock과 앱 아이콘"></a><br><strong>보조 Dock</strong></td>
   </tr>
 </table>
 
@@ -103,6 +106,7 @@ open .build/DeskKitty.app
 | 폴더 보관함 | 폴더를 끌어 놓거나 ＋를 눌러 추가합니다. 우클릭으로 Finder 열기, 경로 복사 등을 선택합니다. |
 | 보조 Dock | 왼쪽 화면 끝에 포인터를 잠깐 대면 열립니다. Finder와 다운로드 외에 앱을 최대 6개까지 지정할 수 있습니다. |
 | 터미널 | **위젯 관리 → 터미널**에서 켭니다. 입력 창을 펼치거나 ↻로 시작 폴더로 돌아갈 수 있습니다. |
+| 포모도로 | Focus 25분과 Break 5분을 네 번 반복하고, 네 번째 Break는 15분(Long Break)입니다. Break는 자동으로 시작하고 다음 Focus는 재생 버튼을 눌러 시작합니다. 소리는 **위젯 관리 → 포모도로 알림음**에서 끕니다. 앱을 종료하면 처음으로 돌아갑니다. |
 
 **메모리 압력**은 macOS가 알려 주는 상태입니다. Memory 옆의 점은 초록색이면 정상, 노란색이면 주의, 빨간색이면 위험을 뜻합니다. 상태를 읽을 수 없을 때는 회색으로 표시됩니다. Memory 줄에 포인터를 올리면 압력 상태와 사용 중인 RAM, 전체 RAM, 스왑 사용량을 확인할 수 있습니다.
 

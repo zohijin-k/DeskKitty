@@ -8,6 +8,7 @@ final class DeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     lazy var insights = Insights()
     lazy var timeWidget = ClockPanel(clock, "clock")
     lazy var console = DeskConsole()
+    lazy var focus = FocusWidget()
     lazy var editor = LayoutEditor(self)
     lazy var dock = SideDock()
     lazy var compact = CompactRow()
@@ -27,7 +28,7 @@ final class DeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             "terminalOn": testing, "clock": true, "dock": true, "gardenOn": testing, "monitorOn": true,
             "glass": 50, "size": 125, "cornerGrid": true, "gridSize": 115, "shelfAtDock": true,
             "shelfBottomLeft": true, "showCards": true, "shelf": true, "shelfBelow": true,
-            "hideOriginals": false, "reminderDisplay": 0,
+            "hideOriginals": false, "reminderDisplay": 0, "focusOn": true, FocusChime.key: true,
         ])
         configureEditMenu()
         guard !NSScreen.screens.isEmpty else { exit(2) }
@@ -128,6 +129,7 @@ final class DeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let panel = insights.row.windows[i]
             if prefs.bool(forKey: key) { panel.orderFrontRegardless() } else { panel.orderOut(nil) }
         }
+        focus.show(prefs.bool(forKey: "focusOn"))
         editor.restore()
         console.show(prefs.bool(forKey: "terminalOn"))
         if !testing { reminderFeed.refresh(true) }

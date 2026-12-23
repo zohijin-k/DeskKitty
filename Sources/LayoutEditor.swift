@@ -133,6 +133,7 @@ final class LayoutEditor: NSObject {
     func window(_ key: Piece) -> NSWindow {
         switch key {
         case .terminal: return app.console.panel
+        case .focus: return app.focus.panel
         case .clock: return app.timeWidget
         case .shelf: return app.shelf.panel
         case .garden, .monitor: return app.insights.row.windows[key.rawValue - 5]
@@ -163,6 +164,7 @@ final class LayoutEditor: NSObject {
         let box = key.isCard ? r.insetBy(dx: -8, dy: -4) : r
         switch key {
         case .terminal: app.console.place(box)
+        case .focus: app.focus.resize(box.size)
         case .clock:
             if box.size != panel.frame.size {
                 panel.setContentSize(box.size)
@@ -183,7 +185,8 @@ final class LayoutEditor: NSObject {
         let sky = frame(.weather)
         let region = areaFor(P(x: cal.midX, y: cal.midY)).insetBy(dx: 8, dy: 8)
         var occupied = Piece.allCases.filter {
-            window($0).isVisible && ((!keys.contains($0) && $0 != .terminal) || layout[$0] != nil)
+            window($0).isVisible
+                && ((!keys.contains($0) && $0 != .terminal && $0 != .focus) || layout[$0] != nil)
         }.map(frame)
         for key in keys where layout[key] == nil {
             let base = key == .garden ? cal : sky
@@ -227,6 +230,25 @@ final class LayoutEditor: NSObject {
             put(.terminal, bounded(.terminal, R(x: x, y: top - 148, width: 285, height: 148), within: region))
         }
     }
+    /// Runs last, so adding this widget never moves an existing one.
+    private func placeFocus(_ layout: Geometry) {
+        guard layout[.focus] == nil else { return }
+        let sky = frame(.weather)
+        let region = areaFor(P(x: sky.midX, y: sky.midY))
+        let size = FocusView.reference
+        let start = R(x: sky.minX, y: sky.minY - 16 - size.height, width: size.width, height: size.height)
+        let occupied = Piece.allCases.filter {
+            $0 != .focus && ($0 == .terminal ? prefs.bool(forKey: "terminalOn") : window($0).isVisible)
+        }.map(frame)
+        let small = R(
+            x: start.minX, y: sky.minY - 16 - Piece.focus.minimum.height,
+            width: Piece.focus.minimum.width, height: Piece.focus.minimum.height)
+        put(
+            .focus,
+            DisplayLayout.vacant(start, within: region, occupied: occupied)
+                ?? DisplayLayout.vacant(small, within: region, occupied: occupied)
+                ?? bounded(.focus, start, within: region))
+    }
     func restore() {
         let regions = NSScreen.screens.map { $0.visibleFrame }
         guard !regions.isEmpty else { return }
@@ -248,6 +270,7 @@ final class LayoutEditor: NSObject {
             put(key, bounded(key, r, within: region))
         }
         placeInsights(layout)
+        placeFocus(layout)
         // Leave intentional overlaps alone. Displaced widgets get a temporary
         // position, so plugging a monitor back in restores the user's arrangement.
         let visible = Piece.allCases.filter {
@@ -573,6 +596,7 @@ final class LayoutEditor: NSObject {
         app.arrange()
         app.shelf.place()
         placeInsights([:])
+        placeFocus([:])
         for (key, cover) in covers {
             cover.setFrame(frame(key).insetBy(dx: -7, dy: -7), display: true)
         }
@@ -625,7 +649,7 @@ final class LayoutEditor: NSObject {
             let right = second ?? area
             let col = right.minX + (second == nil ? 880 : 32)
             var top = right.maxY - 24
-            for key in [Piece.monitor, .garden, .terminal, .shelf] {
+            for key in [Piece.monitor, .garden, .terminal, .shelf, .focus] {
                 let size = frame(key).size
                 saved[key] = R(x: col, y: top - size.height, width: size.width, height: size.height)
                 top -= size.height + 16
@@ -644,7 +668,7 @@ final class LayoutEditor: NSObject {
             for key in [Piece.calendar, .weather, .reminders] {
                 precondition(frame(key) == first[key]!.offsetBy(dx: 0, dy: -100))
             }
-            for key in [Piece.monitor, .garden, .terminal, .shelf] {
+            for key in [Piece.monitor, .garden, .terminal, .shelf, .focus] {
                 precondition(staged[key] == original[key])
             }
             preview(original, root: .clock, animate: true)

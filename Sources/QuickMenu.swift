@@ -108,7 +108,8 @@ extension DeskApp {
         for (name, key) in [
             ("플립 시계", "clock"), ("날씨 · 달력 · 미리 알림", "showCards"),
             ("GitHub 잔디", "gardenOn"), ("시스템 모니터", "monitorOn"),
-            ("터미널", "terminalOn"), ("폴더 보관함", "shelf"), ("왼쪽 보조 Dock", "dock"),
+            ("터미널", "terminalOn"), ("포모도로", "focusOn"), ("폴더 보관함", "shelf"),
+            ("왼쪽 보조 Dock", "dock"),
         ] {
             menu.command(name, checked: prefs.bool(forKey: key)) { [weak self] in
                 if key == "gardenOn" && Profile.login.isEmpty && !prefs.bool(forKey: key) {
@@ -149,6 +150,13 @@ extension DeskApp {
         display.image = NSImage(systemSymbolName: "checklist", accessibilityDescription: nil)
         display.submenu = modeMenu
         menu.addItem(display)
+        menu.command("포모도로 알림음", symbol: "bell", checked: prefs.bool(forKey: FocusChime.key)) {
+            [weak self] in
+            let enabled = !prefs.bool(forKey: FocusChime.key)
+            prefs.set(enabled, forKey: FocusChime.key)
+            if enabled && !testing { FocusChime.rest.play() }
+            self?.rebuild()
+        }
 
     }
 

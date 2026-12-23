@@ -153,6 +153,7 @@ extension WidgetExamples {
             glass(console, radius: 17)
             NSGraphicsContext.current!.cgContext.draw(contents, in: console)
         }
+        try card("focus", "포모도로", sky) { focus(in: center(312, 99)) }
         let dock = SideDock()
         try card("dock", "보조 Dock", sea) {
             clock(R(x: 101, y: 48, width: 232, height: 120))
@@ -173,9 +174,25 @@ extension WidgetExamples {
         try contactSheet(cards)
     }
 
+    private static func focus(in rect: R) {
+        let view = FocusView()
+        view.frame.size = rect.insetBy(dx: -8, dy: -4).size
+        view.layoutSubtreeIfNeeded()
+        let ctx = NSGraphicsContext.current!.cgContext
+        ctx.translateBy(x: rect.minX - 8, y: rect.minY - 4)
+        glass(view.tile, radius: 17)
+        view.draw(view.bounds)
+        for button in view.subviews {
+            ctx.saveGState()
+            ctx.translateBy(x: button.frame.minX, y: button.frame.minY)
+            button.draw(button.bounds)
+            ctx.restoreGState()
+        }
+    }
+
     private static func contactSheet(_ cards: [(String, String)]) throws {
-        precondition(cards.count == 9)
-        let size = NSSize(width: 1152, height: 846)
+        precondition(cards.count == 10)
+        let size = NSSize(width: 1152, height: 1120)
         let images = try cards.map { name, title in
             let data = try Data(contentsOf: URL(fileURLWithPath: "widgets/" + name + ".jpg"))
             return (NSBitmapImageRep(data: data)!.cgImage!, title)
@@ -185,8 +202,9 @@ extension WidgetExamples {
             color(0x121923).setFill()
             R(origin: .zero, size: size).fill()
             for (i, card) in images.enumerated() {
-                let x = CGFloat(24 + (i % 3) * 372)
-                let y = CGFloat(606 - (i / 3) * 274)
+                // The side Dock sits alone under the nine widgets.
+                let x = CGFloat(24 + (i == 9 ? 1 : i % 3) * 372)
+                let y = CGFloat(880 - (i / 3) * 274)
                 let rect = R(x: x, y: y, width: 360, height: 216)
                 ctx.saveGState()
                 NSBezierPath(roundedRect: rect, xRadius: 13, yRadius: 13).addClip()

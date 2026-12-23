@@ -15,5 +15,5 @@ package: build
 .PHONY: test-core
 test-core:
 	mkdir -p .build/modules
-	swiftc -swift-version 5 -module-cache-path .build/modules Sources/SmartLayout.swift Sources/ScreenProfiles.swift Tests/PlacementTests.swift Sources/LoadStats.swift Tests/MemoryPressureTests.swift Sources/Garden.swift Sources/DisplayLayout.swift Sources/IconJournal.swift Tests/GardenTests.swift Tests/Core/main.swift -o .build/CoreChecks
+	swiftc -swift-version 5 -module-cache-path .build/modules Sources/SmartLayout.swift Sources/ScreenProfiles.swift Tests/PlacementTests.swift Sources/LoadStats.swift Sources/FocusSession.swift Tests/FocusTests.swift Tests/MemoryPressureTests.swift Sources/Garden.swift Sources/DisplayLayout.swift Sources/IconJournal.swift Tests/GardenTests.swift Tests/Core/main.swift -o .build/CoreChecks
 	.build/CoreChecks

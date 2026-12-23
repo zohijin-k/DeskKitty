@@ -99,3 +99,4 @@ if let path = CommandLine.arguments.dropFirst().first {
     print("Live graph:", result.days.count, "dates,", counts, "counts")
     precondition(counts == result.days.count)
 }
+FocusSession.check()
