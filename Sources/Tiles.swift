@@ -452,6 +452,7 @@ final class CompactRow {
             }
         }
         card.needsDisplay = true
+        card.installMonitorTips()
         w.invalidateCursorRects(for: card)
     }
 

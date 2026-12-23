@@ -10,42 +10,54 @@ func ymd(_ day: Date) -> String {
     return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
 }
 
-struct LoadStats {
-    var cpu: Double?, memory: Double?, disk: Double?
-    var diskDue = Date.distantPast
-    mutating func sample(_ load: Double?) {
-        cpu = load.map { min(100, max(0, $0)) }
-        var vm = vm_statistics64()
-        var n = mach_msg_type_number_t(MemoryLayout.size(ofValue: vm) / MemoryLayout<integer_t>.size)
-        let kr = withUnsafeMutablePointer(to: &vm) { p in
-            p.withMemoryRebound(to: integer_t.self, capacity: Int(n)) {
-                host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &n)
-            }
+extension RAMPressure {
+    var tint: NSColor {
+        switch self {
+        case .normal: return color(0x64e5a1)
+        case .warning: return color(0xffd45e)
+        case .critical: return color(0xff686e)
+        case .unknown: return color(0xbabec7)
         }
-        if kr == KERN_SUCCESS {
-            let pages =
-                Double(vm.internal_page_count) - Double(vm.purgeable_count) + Double(vm.wire_count)
-                + Double(vm.compressor_page_count)
-            memory = max(
-                0,
-                min(
-                    100,
-                    100 * pages * Double(vm_kernel_page_size) / Double(ProcessInfo.processInfo.physicalMemory)
-                ))
+    }
+}
+
+extension TileContent: NSViewToolTipOwner {
+    /// Match the coordinate system used by paintInsight, even at the smallest size.
+    var insightScale: CGFloat {
+        let t = tileRect
+        let reference: CGFloat = kind == 3 ? 244 : 168
+        return min(
+            t.width / reference, t.height / 104,
+            max(1, min(t.width / (reference * 1.25), t.height / 138)))
+    }
+
+    var memoryBand: NSRect {
+        let height = (tileRect.height - 18 * insightScale) / 3
+        return NSRect(
+            x: tileRect.minX, y: tileRect.midY - height / 2,
+            width: tileRect.width, height: height)
+    }
+
+    func installMonitorTips() {
+        guard kind == 4 else { return }
+        toolTip = nil
+        removeAllToolTips()
+        let row = memoryBand
+        let lower = NSRect(
+            x: tileRect.minX, y: tileRect.minY, width: row.width, height: row.minY - tileRect.minY)
+        let upper = NSRect(
+            x: tileRect.minX, y: row.maxY, width: row.width, height: tileRect.maxY - row.maxY)
+        for rect in [lower, row, upper] {
+            addToolTip(rect, owner: self, userData: nil)
         }
-        if Date() >= diskDue {
-            diskDue = Date().addingTimeInterval(60)
-            let volume = try? FileManager.default.homeDirectoryForCurrentUser.resourceValues(forKeys: [
-                .volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey,
-                .volumeAvailableCapacityKey,
-            ])
-            if let total = volume?.volumeTotalCapacity, total > 0,
-                let available = volume?.volumeAvailableCapacityForImportantUsage
-                    ?? volume?.volumeAvailableCapacity.map(Int64.init)
-            {
-                disk = max(0, min(100, 100 * (1 - Double(available) / Double(total))))
-            }
-        }
+    }
+
+    func view(
+        _ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint,
+        userData data: UnsafeMutableRawPointer?
+    ) -> String {
+        guard kind == 4, memoryBand.contains(point) else { return "활성 상태 보기 열기" }
+        return stats.memoryDetails(swap: LoadStats.swapUsed())
     }
 }
 
@@ -56,7 +68,8 @@ final class Insights {
     var busy = false, next = Date.distantPast, lastDay = ""
     init() {
         grass.toolTip = "GitHub · @" + account
-        monitor.toolTip = "활성 상태 보기 열기"
+        monitor.installMonitorTips()
+        monitor.setAccessibilityLabel("시스템 모니터 · 활성 상태 보기 열기")
         if !testing, !account.isEmpty, let data = prefs.data(forKey: cacheKey) {
             grass.garden = try? JSONDecoder().decode(Garden.self, from: data)
         }
@@ -78,7 +91,11 @@ final class Insights {
 
     func refresh(_ cpu: Double?) {
         if prefs.bool(forKey: "monitorOn") {
+            let previous = monitor.stats.pressure
             monitor.stats.sample(cpu)
+            if previous != monitor.stats.pressure || monitor.accessibilityValue() == nil {
+                monitor.setAccessibilityValue("Memory Pressure · " + monitor.stats.pressure.rawValue)
+            }
             monitor.needsDisplay = true
         }
         fetch()
@@ -99,7 +116,7 @@ final class Insights {
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 18)
         req.httpShouldHandleCookies = false
         req.setValue("en-US", forHTTPHeaderField: "Accept-Language")
-        req.setValue("DeskKitty/1.1", forHTTPHeaderField: "User-Agent")
+        req.setValue("DeskKitty/1.2", forHTTPHeaderField: "User-Agent")
         let session = URLSession(configuration: .ephemeral)
         Task { @MainActor [weak self] in
             let result = try? await session.data(for: req)
@@ -153,15 +170,15 @@ extension TileContent {
         shape.stroke()
         shape.addClip()
         ctx.translateBy(x: t.minX, y: t.minY)
-        let refW: CGFloat = kind == 3 ? 244 : 168
-        let scale = min(t.width / refW, t.height / 104, max(1, min(t.width / (refW * 1.25), t.height / 138)))
+        let scale = insightScale
         ctx.scaleBy(x: scale, y: scale)
         let w = t.width / scale
         let h = t.height / scale
+        @discardableResult
         func label(
             _ text: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ weight: NSFont.Weight,
             _ tint: C = .white, right: Bool = false
-        ) {
+        ) -> CGFloat {
             let f = NSFont.systemFont(ofSize: size, weight: weight)
             let font =
                 f.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? f
@@ -169,6 +186,7 @@ extension TileContent {
             let str = text as NSString
             let d = str.size(withAttributes: attrs)
             str.draw(at: P(x: right ? x - d.width : x, y: y - d.height / 2), withAttributes: attrs)
+            return d.width
         }
         if kind == 3 {
             let head = h - 20
@@ -240,9 +258,14 @@ extension TileContent {
                 let top = h - 9 - band * CGFloat(i)
                 let y = top - band * 0.35
                 label(names[i], 16, y, 12, .semibold)
-                label(
+                let numberWidth = label(
                     values[i].map { String(format: "%.0f%%", $0) } ?? "–", w - 16, y, 14, .bold, tints[i],
                     right: true)
+                if i == 1 {
+                    // Anchor to the measured percentage, including the three-digit case.
+                    let dot = R(x: w - 16 - numberWidth - 13, y: y - 3.5, width: 7, height: 7)
+                    pill(dot, 3.5, stats.pressure.tint, color(0x121820, 0.24), 0.6)
+                }
                 let bar = R(x: 16, y: top - band * 0.85, width: w - 32, height: 4.5)
                 pill(bar, 2.25, color(0xffffff, 0.18))
                 if let value = values[i], value > 0 {

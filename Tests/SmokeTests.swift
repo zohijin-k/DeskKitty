@@ -172,6 +172,8 @@ extension DeskApp {
         let forecast = try? JSONDecoder().decode(Conditions.self, from: Data(response.utf8))
         precondition(forecast?.current.temperature == 15 && forecast?.daily.highs.first == 19.4)
         testGarden()
+        testMemoryPressure()
+        insights.checkMonitorTips()
         try! renderPreview()
         editor.runChecks()
         console.checkConsole()

@@ -8,7 +8,7 @@ Apple Silicon Mac과 Swift 6.1 이상을 권장합니다. Swift 5 언어 모드�
 | --- | --- |
 | make build | .build/DeskKitty.app 생성, 로컬 서명 및 검증 |
 | make run | 새로 빌드한 앱 실행 |
-| make test-core | GUI 없이 아이콘 복구, 화면 좌표와 GitHub 응답 검증 |
+| make test-core | GUI 없이 아이콘 복구, 화면 좌표, 메모리 압력 표시와 GitHub 응답 검증 |
 | make test | 테스트 전용 앱에서 네트워크 없이 기능 검사 |
 | make format | Sources와 Tests를 swift-format으로 정리 |
 | make lint | 코드 스타일 검사 |
@@ -24,7 +24,7 @@ Apple Silicon Mac과 Swift 6.1 이상을 권장합니다. Swift 5 언어 모드�
 | --- | --- | --- |
 | 시작과 메뉴 | main.swift, Menu.swift, Preferences.swift | 메뉴의 체크 상태는 설정에서 다시 읽습니다. 네트워크와 권한이 필요한 항목은 사용자가 선택한 뒤 활성화합니다. |
 | 배치 | DisplayLayout.swift, LayoutEditor.swift, ClockPanel.swift | Piece의 숫자는 저장된 위치와 연결됩니다. 새 항목은 끝에 추가하세요. |
-| 카드 | FlipClock.swift, Tiles.swift, Garden.swift, ActivityWidgets.swift, CPU.swift | 그리기와 데이터 갱신을 분리합니다. GitHub 응답이 늦게 도착하면 계정 변경 여부를 확인합니다. |
+| 카드 | FlipClock.swift, Tiles.swift, Garden.swift, ActivityWidgets.swift, LoadStats.swift, CPU.swift | 그리기와 데이터 갱신을 분리합니다. GitHub 응답이 늦게 도착하면 계정 변경 여부를 확인합니다. |
 | 미리 알림 | Reminders.swift | EventKit 응답을 반영하기 전에 권한과 표시 설정을 확인합니다. |
 | 폴더 | IconJournal.swift, Shelf.swift, FolderBookmarks.swift, FolderActions.swift, FolderConfirmation.swift | 바로가기 해제와 실제 휴지통 이동은 별도 동작입니다. 확인 창이 닫힌 후에도 원본의 장치와 inode를 다시 확인합니다. |
 | 터미널 | TerminalWidget.swift, CommandJob.swift | 실행마다 새 zsh 프로세스를 만들고 작업 경로만 이어갑니다. 한글 조합 중 Return은 입력기가 먼저 처리합니다. |

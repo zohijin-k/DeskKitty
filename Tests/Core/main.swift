@@ -89,6 +89,7 @@ func checkRecovery() throws {
 try checkRecovery()
 checkDisplays()
 testGarden()
+testMemoryPressure()
 if let path = CommandLine.arguments.dropFirst().first {
     let page = try String(contentsOfFile: path, encoding: .utf8)
     guard let result = Garden.parse(page) else { fatalError("Unsupported public graph") }

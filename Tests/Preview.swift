@@ -7,6 +7,7 @@ func renderPreview() throws {
     let monitor = TileContent(4)
     monitor.stats.cpu = 24
     monitor.stats.memory = 57
+    monitor.stats.pressure = .normal
     monitor.stats.disk = 40
     let activity = TileContent(3)
     var garden = Garden()
