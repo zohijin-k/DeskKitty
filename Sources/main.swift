@@ -44,6 +44,7 @@ final class DeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if !testing { reminderFeed.changed = { [weak self] in self?.rebuild() } }
         timeWidget.delegate = self
         _ = meterCPU.sample()
+        if !testing { shelf.syncIcons([]) }
         apply()
         #if DESKKITTY_TESTS
             check()
@@ -75,9 +76,11 @@ final class DeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard let f = NSScreen.screens.first?.visibleFrame else { return }
         let factor = cornerGrid ? prefs.double(forKey: "gridSize") / 100 : prefs.double(forKey: "size") / 100
         let requested: Double = (cornerGrid && factor == 0.82) ? 344.0 / 418.0 : factor
-        let scale = min(
-            requested, Double(f.width - 32 - gridRight) / 418,
-            Double(f.height - max(80, clockTop + clockBottom + 1)) / 216)
+        let scale = max(
+            0.1,
+            min(
+                requested, Double(f.width - 32 - gridRight) / 418,
+                Double(f.height - max(80, clockTop + clockBottom + 1)) / 216))
         let size = NSSize(width: ceil(418 * scale), height: ceil(216 * scale))
         timeWidget.setContentSize(size)
         clock.style(scale, prefs.double(forKey: "glass") / 100)
@@ -100,6 +103,7 @@ final class DeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidChangeScreenParameters(_ notification: Notification) {
         dock.hide()
+        guard !NSScreen.screens.isEmpty else { return }
         if editor.active {
             editor.cancel()
         } else {

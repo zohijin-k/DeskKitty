@@ -11,3 +11,9 @@ lint:
 	swift format lint --strict --recursive Sources Tests
 package: build
 	ditto -c -k --keepParent --norsrc --noextattr .build/DeskKitty.app .build/DeskKitty.zip
+
+.PHONY: test-core
+test-core:
+	mkdir -p .build/modules
+	swiftc -swift-version 5 -module-cache-path .build/modules Sources/Garden.swift Sources/DisplayLayout.swift Sources/IconJournal.swift Tests/GardenTests.swift Tests/Core/main.swift -o .build/CoreChecks
+	.build/CoreChecks

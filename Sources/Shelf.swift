@@ -187,7 +187,6 @@ final class FolderShelf {
         contentRect: R(x: 0, y: 0, width: 240, height: shelfHeight),
         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     let face = ShelfFace(frame: R(x: 0, y: 0, width: 240, height: shelfHeight))
-    var access: [String: Int32] = [:]
     let fm = FileManager.default
     var nextScan = Date.distantPast
     func rescan() {
@@ -231,12 +230,17 @@ final class FolderShelf {
             face.addToolTip(face.cell(i), owner: tipOwners[i], userData: nil)
         }
     }
-    let restoreKey = "deskKittyHiddenInodes"
-    private var testRecords = [String: String]()
-    var saved: [String: String] {
-        get { testing ? testRecords : (prefs.dictionary(forKey: restoreKey) as? [String: String] ?? [:]) }
-        set { if testing { testRecords = newValue } else { prefs.set(newValue, forKey: restoreKey) } }
-    }
+    private lazy var icons: IconJournal = {
+        if testing { return IconJournal(file: nil) }
+        let support = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+            "Library/Application Support")
+        let file = support.appendingPathComponent(Bundle.main.bundleIdentifier! + "/icons.json")
+        let legacy = prefs.dictionary(forKey: "deskKittyHiddenInodes") as? [String: String] ?? [:]
+        return IconJournal(file: file, legacy: legacy)
+    }()
+    var saved: [String: String] { icons.saved }
+    var access: [String: Int32] { icons.handles }
+    var recoveryPending: Bool { icons.failed || !icons.saved.isEmpty }
 
     init() {
         panel.isReleasedWhenClosed = false
@@ -264,82 +268,14 @@ final class FolderShelf {
         face.setAccessibilityLabel("내 폴더")
         addTips()
     }
-    // Only the hidden bit is changed, on the named desktop directories themselves.
-    // Hold the directory open so a rename cannot redirect restoration.
-    func conceal(_ urls: [URL]) {
-        var records = saved
-        for url in urls {
-            let name = url.lastPathComponent
-            if access[name] != nil { continue }
-            let fd = Darwin.open(url.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-            guard fd >= 0 else { continue }
-            var info = stat()
-            guard fstat(fd, &info) == 0 else {
-                close(fd)
-                continue
-            }
-            let id = "\(info.st_dev)-\(info.st_ino)"
-            if info.st_flags & UInt32(UF_HIDDEN) != 0 {
-                if records[name] == id { access[name] = fd } else { close(fd) }
-                continue
-            }
-            if fchflags(fd, info.st_flags | UInt32(UF_HIDDEN)) == 0 {
-                records[name] = id
-                access[name] = fd
-            } else {
-                close(fd)
-            }
-        }
-        saved = records
-    }
-
-    func restore(_ urls: [URL]) {
-        var records = saved
-        guard !records.isEmpty else { return }
-        for url in urls {
-            let name = url.lastPathComponent
-            guard let id = records[name] else { continue }
-            let fd =
-                access.removeValue(forKey: name)
-                ?? Darwin.open(url.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-            guard fd >= 0 else { continue }
-            defer { close(fd) }
-            var info = stat()
-            guard fstat(fd, &info) == 0, id == "\(info.st_dev)-\(info.st_ino)" else { continue }
-            if fchflags(fd, info.st_flags & ~UInt32(UF_HIDDEN)) == 0 { records[name] = nil }
-        }
-        saved = records
-    }
-    // Only paths directly on the Desktop, currently represented on the shelf.
-    // Reconcile by inode so removing or renaming a shortcut releases its old handle.
+    func conceal(_ urls: [URL]) { icons.conceal(urls) }
+    func restore(_ urls: [URL]) { icons.restore(urls) }
     func syncIcons(_ targets: [URL], root: URL = desktop) {
-        let parent = root.standardizedFileURL.path
-        var wanted = [String: String]()
-        var eligible = [URL]()
-        for target in targets {
-            let url = target.standardizedFileURL
-            guard url.deletingLastPathComponent().path == parent else { continue }
-            var st = stat()
-            guard lstat(url.path, &st) == 0, (st.st_mode & S_IFMT) == S_IFDIR else { continue }
-            let id = "\(st.st_dev)-\(st.st_ino)"
-            wanted[url.lastPathComponent] = id
-            eligible.append(url)
+        icons.sync(targets, root: root)
+        if !testing && !icons.failed {
+            // Keep the previous release's recovery key usable after a downgrade.
+            prefs.set(icons.saved, forKey: "deskKittyHiddenInodes")
         }
-        let records = saved
-        var release = [URL]()
-        for (name, id) in records where wanted[name] != id {
-            guard !name.contains("/"), name != "..", name != "." else { continue }
-            if access[name] == nil, let renamed = wanted.first(where: { $0.value == id })?.key {
-                var updated = saved
-                updated[name] = nil
-                updated[renamed] = id
-                saved = updated
-            } else {
-                release.append(root.appendingPathComponent(name))
-            }
-        }
-        if !release.isEmpty { restore(release) }
-        if !eligible.isEmpty { conceal(eligible) }
     }
 
     func setMode() {

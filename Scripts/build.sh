@@ -10,17 +10,17 @@ case "$mode" in
     app=.build/DeskKitty.app
     flags+=(-O)
     ;;
-  test)
+  test|check-build)
     app=.build/DeskKittyChecks.app
     flags+=(-D DESKKITTY_TESTS)
     sources+=(Tests/*.swift)
     ;;
-  *) echo "usage: bash Scripts/build.sh build|test" >&2; exit 2 ;;
+  *) echo "usage: bash Scripts/build.sh build|test|check-build" >&2; exit 2 ;;
 esac
 mkdir -p .build/modules "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 cp LICENSE Resources/ARTWORK.md Resources/DeskCats.icns "$app/Contents/Resources/"
-if [[ $mode = test ]]; then
+if [[ $mode != build ]]; then
   plutil -replace CFBundleIdentifier -string org.deskkitty.checks "$app/Contents/Info.plist"
 fi
 plutil -lint "$app/Contents/Info.plist"

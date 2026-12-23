@@ -1,23 +1,5 @@
 import Cocoa
 
-/// Raw values are persisted. Append new widgets without renumbering existing cases.
-enum Piece: Int, CaseIterable, Codable {
-    case clock, weather, calendar, reminders, shelf, garden, monitor, terminal
-    var label: String { ["시계", "날씨", "달력", "미리 알림", "폴더", "GitHub 잔디", "시스템 모니터", "터미널"][rawValue] }
-    var isCard: Bool { self != .clock && self != .shelf && self != .terminal }
-    var minimum: NSSize {
-        switch self {
-        case .terminal: return NSSize(width: 285, height: 148)
-        case .clock: return NSSize(width: 154, height: 80)
-        case .weather: return NSSize(width: 122, height: 62)
-        case .calendar: return NSSize(width: 146, height: 60)
-        case .reminders: return NSSize(width: 146, height: 121)
-        case .garden: return NSSize(width: 218, height: 98)
-        case .monitor: return NSSize(width: 146, height: 98)
-        case .shelf: return NSSize(width: 155, height: 66)
-        }
-    }
-}
 typealias Geometry = [Piece: R]
 private let editorKey = "customWidgetFrames.v1"
 private final class EditBar: NSPanel {
@@ -145,7 +127,7 @@ final class LayoutEditor: NSObject {
         let box = window(key).frame
         return key.isCard ? box.insetBy(dx: 8, dy: 4) : box
     }
-    var area: R { NSScreen.screens[0].visibleFrame }
+    var area: R { NSScreen.screens.first?.visibleFrame ?? R(x: 0, y: 0, width: 1280, height: 720) }
     func areaFor(_ p: P) -> R {
         (NSScreen.screens.first { $0.frame.contains(p) }?.visibleFrame ?? area)
     }
@@ -156,31 +138,10 @@ final class LayoutEditor: NSObject {
     }
 
     func bounded(_ key: Piece, _ proposed: R, within area: R) -> R {
-        let border: CGFloat = key.isCard ? 8 : 1
-        let f = area.insetBy(dx: border, dy: border)
-        var w = min(f.width, max(key.minimum.width, proposed.width))
-        var h = min(f.height, max(key.minimum.height, proposed.height))
-        if key == .clock {
-            h = round(w * 216 / 418)
-            if h > f.height {
-                h = f.height
-                w = floor(h * 418 / 216)
-            }
-        }
-        if key == .shelf {
-            let s = shelfBase
-            let requested = app.shelf.horizontal ? proposed.height / s.height : proposed.width / s.width
-            let k = min(max(0.7, requested), f.width / s.width, f.height / s.height)
-            w = round(s.width * k)
-            h = round(s.height * k)
-        }
-        let x = max(f.minX, min(proposed.minX, f.maxX - w))
-        let y = max(f.minY, min(proposed.maxY - h, f.maxY - h))
-        return R(x: round(x), y: round(y), width: round(w), height: round(h))
+        DisplayLayout.bounded(key, proposed, within: area, shelf: shelfBase, horizontal: app.shelf.horizontal)
     }
 
-    /// Saved rectangles describe visible content. Convert to padded AppKit windows
-    /// only here so repeated edit and restore cycles do not grow the card margins.
+    /// Saved rectangles describe visible content. Add AppKit padding only here.
     func put(_ key: Piece, _ r: R) {
         let panel = window(key)
         let box = key.isCard ? r.insetBy(dx: -8, dy: -4) : r
@@ -253,12 +214,36 @@ final class LayoutEditor: NSObject {
     }
 
     func restore() {
+        let regions = NSScreen.screens.map { $0.visibleFrame }
+        guard !regions.isEmpty else { return }
         let layout = active ? staged : saved
         for (key, r) in layout {
-            let f = areaFor(P(x: r.midX, y: r.midY))
-            put(key, bounded(key, r, within: f))
+            guard let region = DisplayLayout.region(for: r, screens: regions) else { continue }
+            put(key, bounded(key, r, within: region))
         }
         placeInsights(layout)
+        // Leave intentional overlaps alone. Displaced widgets get a temporary
+        // position, so plugging a monitor back in restores the user's arrangement.
+        let visible = Piece.allCases.filter {
+            $0 == .terminal ? prefs.bool(forKey: "terminalOn") : window($0).isVisible
+        }
+        let displaced = visible.filter { key in
+            let r = layout[key] ?? frame(key)
+            let box = key.isCard ? r.insetBy(dx: -8, dy: -4) : r
+            return !regions.contains(where: { $0.contains(box) })
+        }
+        var occupied = visible.filter { !displaced.contains($0) }.map(frame)
+        for key in displaced {
+            let r = layout[key] ?? frame(key)
+            guard let region = DisplayLayout.region(for: r, screens: regions) else { continue }
+            let clamped = bounded(key, r, within: region)
+            let smaller = bounded(key, R(origin: clamped.origin, size: key.minimum), within: region)
+            let target =
+                DisplayLayout.vacant(clamped, within: region, occupied: occupied)
+                ?? DisplayLayout.vacant(smaller, within: region, occupied: occupied) ?? clamped
+            put(key, target)
+            occupied.append(target)
+        }
     }
 
     func resetPlacement(_ key: Piece) {

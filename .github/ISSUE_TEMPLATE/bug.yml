@@ -1,0 +1,28 @@
+name: 오류 제보
+description: 재현 순서와 실제 동작을 기록합니다.
+title: "[오류] "
+body:
+  - type: markdown
+    attributes:
+      value: "이 이슈는 공개됩니다. 개인 파일 경로, 터미널 내용, 계정명과 미리 알림은 빼 주세요. 파일 손실 위험이 있다면 다시 시도하지 마세요."
+  - type: input
+    id: versions
+    attributes:
+      label: DeskKitty 및 macOS 버전
+      placeholder: "예) DeskKitty 1.1.0, macOS 15.5"
+  - type: textarea
+    id: symptoms
+    attributes:
+      label: 어떤 동작을 했고 어떤 문제가 생겼나요?
+      placeholder: "예) 외부 모니터에 시계를 놓고 케이블을 뽑았더니 보관함과 겹쳤습니다."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대한 동작
+  - type: input
+    id: screens
+    attributes:
+      label: 화면 크기와 모니터 배치 (화면 문제일 때)
+      placeholder: "예) 내장 1470×956, 왼쪽에 외부 모니터 1대"

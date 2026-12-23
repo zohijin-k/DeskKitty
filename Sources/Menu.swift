@@ -200,6 +200,28 @@ extension DeskApp {
             self?.apply()
         }
         menu.addItem(.separator())
+        add("버그 기록…") { BugNotes.show() }
+        add("기록 폴더 열기") {
+            do {
+                try FileManager.default.createDirectory(
+                    at: BugNotes.folder, withIntermediateDirectories: true,
+                    attributes: [.posixPermissions: 0o700])
+                NSWorkspace.shared.open(BugNotes.folder)
+            } catch { NSAlert(error: error).runModal() }
+        }
+        add("원본 폴더 아이콘 복구") { [weak self] in
+            guard let self else { return }
+            prefs.set(false, forKey: "hideOriginals")
+            self.shelf.syncIcons([])
+            self.apply()
+            if self.shelf.recoveryPending {
+                let alert = NSAlert()
+                alert.messageText = "일부 폴더를 복구하지 못했습니다"
+                alert.informativeText = "바탕화면 접근 권한과 폴더 위치를 확인한 뒤 다시 시도하세요. 확인되지 않은 폴더는 변경하지 않았습니다."
+                alert.runModal()
+            }
+        }
+        menu.addItem(.separator())
         add("DeskKitty 종료") { NSApp.terminate(nil) }
         menu.items.last?.keyEquivalent = "q"
         status.menu = menu

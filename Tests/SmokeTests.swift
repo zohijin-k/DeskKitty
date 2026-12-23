@@ -8,6 +8,9 @@ extension DeskApp {
                 exit(4)
             }
         }
+        for item in ["버그 기록…", "기록 폴더 열기", "원본 폴더 아이콘 복구"] {
+            precondition(status.menu?.item(withTitle: item) != nil)
+        }
         let s = NSScreen.screens[0]
         let p = P(x: NSScreen.screens[0].frame.minX, y: NSScreen.screens[0].frame.midY)
         precondition(dock.shortcuts.count >= 2)
@@ -99,6 +102,13 @@ extension DeskApp {
         precondition(!hidden(renamedItem) && shelf.saved.isEmpty && shelf.access.isEmpty)
         print("PASS pinned icon hide, nested folder unaffected, rename, unpin, exit")
         try! shelf.testFolderActions(tmp)
+        let notes = tmp.appendingPathComponent("notes")
+        let firstNote = try! BugNotes.create(in: notes)
+        let secondNote = try! BugNotes.create(in: notes)
+        let text = try! String(contentsOf: firstNote, encoding: .utf8)
+        precondition(firstNote != secondNote && text.contains("DeskKitty") && text.contains("어떤 문제가"))
+        precondition(!text.contains(NSHomeDirectory()) && !text.contains("무제 폴더"))
+        print("PASS local bug note, no overwrites or user paths")
         try! FileManager.default.removeItem(at: tmp)
         compact.cards[2].count = 8
         compact.cards[2].lines = Array(

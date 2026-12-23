@@ -10,32 +10,6 @@ func ymd(_ day: Date) -> String {
     return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
 }
 
-struct Garden: Codable {
-    struct Cell: Codable { let level: Int, count: Int? }
-    var days = [String: Cell]()
-    var fetched = Date()
-    /// Parse the public graph without session cookies. Reject incomplete pages, including
-    /// sign-in and rate-limit screens, so they cannot overwrite the last good result.
-    static func parse(_ html: String) -> Self? {
-        func rows(_ pattern: String, _ take: ([String]) -> Void) {
-            guard let regex = try? Regex(pattern).ignoresCase() else { return }
-            for m in html.matches(of: regex) {
-                take(m.output.dropFirst().map { String($0.substring ?? "") })
-            }
-        }
-        var numbers = [String: Int]()
-        rows(#"<tool-tip\b[^>]*\bfor="([^"]+)"[^>]*>\s*(No|[0-9,]+)\s+contributions?\b"#) { r in
-            numbers[r[0]] = r[1].lowercased() == "no" ? 0 : Int(r[1].replacingOccurrences(of: ",", with: ""))
-        }
-        var result = Garden()
-        rows(#"<td\b[^>]*\bdata-date="(\d{4}-\d\d-\d\d)"[^>]*\bid="([^"]+)"[^>]*\bdata-level="([0-4])""#) {
-            r in
-            if let level = Int(r[2]) { result.days[r[0]] = Cell(level: level, count: numbers[r[1]]) }
-        }
-        return result.days.count >= 300 ? result : nil
-    }
-}
-
 struct LoadStats {
     var cpu: Double?, memory: Double?, disk: Double?
     var diskDue = Date.distantPast
@@ -125,7 +99,7 @@ final class Insights {
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 18)
         req.httpShouldHandleCookies = false
         req.setValue("en-US", forHTTPHeaderField: "Accept-Language")
-        req.setValue("DeskKitty/1.0", forHTTPHeaderField: "User-Agent")
+        req.setValue("DeskKitty/1.1", forHTTPHeaderField: "User-Agent")
         let session = URLSession(configuration: .ephemeral)
         Task { @MainActor [weak self] in
             let result = try? await session.data(for: req)

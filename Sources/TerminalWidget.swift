@@ -22,6 +22,7 @@ final class ConsolePanel: NSPanel {
             if flags.contains(.command) {
                 switch event.keyCode {
                 case 36, 76:
+                    guard !event.isARepeat else { return }
                     desk.toggle()
                     return
                 case 0:
@@ -61,6 +62,7 @@ private final class Prompt: NSTextView {
     // Let the input method accept a marked syllable before treating Return as Run.
     override func keyDown(with event: NSEvent) {
         if !hasMarkedText() && (event.keyCode == 36 || event.keyCode == 76) {
+            guard !event.isARepeat || event.modifierFlags.contains(.shift) else { return }
             if event.modifierFlags.contains(.shift) {
                 insertNewline(nil)
             } else if event.modifierFlags.contains(.command) {
@@ -268,10 +270,11 @@ final class DeskConsole: NSObject, NSTextViewDelegate {
     }
 
     private func expandFrame() {
-        let screen =
-            NSScreen.screens.first { $0.frame.contains(P(x: compactFrame.midX, y: compactFrame.midY)) }
-            ?? NSScreen.screens[0]
-        let f = screen.visibleFrame.insetBy(dx: 22, dy: 22)
+        guard
+            let region = DisplayLayout.region(
+                for: compactFrame, screens: NSScreen.screens.map({ $0.visibleFrame }))
+        else { return }
+        let f = region.insetBy(dx: 22, dy: 22)
         let w = min(f.width, max(840, compactFrame.width))
         let h = min(f.height, max(510, compactFrame.height))
         panel.setFrame(
@@ -483,6 +486,22 @@ final class DeskConsole: NSObject, NSTextViewDelegate {
                     charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!
                 input.keyDown(with: event)
             }
+            input.setMarkedText(
+                "한", selectedRange: NSRange(location: 1, length: 0),
+                replacementRange: NSRange(location: 0, length: 0))
+            require(input.hasMarkedText())
+            execute()
+            require(!busy && input.hasMarkedText())
+            input.unmarkText()
+            input.string = "pwd"
+            let held = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: panel.windowNumber, context: nil, characters: "\r",
+                charactersIgnoringModifiers: "\r", isARepeat: true, keyCode: 36)!
+            input.keyDown(with: held)
+            require(!busy && input.string == "pwd")
+            input.string = ""
+            print("PASS marked input and held Return do not run a command")
             input.insertText("pwd", replacementRange: NSRange(location: 0, length: 0))
             key(.shift)
             require(input.string == "pwd\n" && !busy)
