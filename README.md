@@ -1,11 +1,33 @@
 <p align="center"><img src="docs/icon.png" width="108" alt="DeskKitty 고양이 두 마리"></p>
 <h1 align="center">DeskKitty</h1>
 <p align="center"><strong>macOS 14+ · Apple Silicon · Swift &amp; AppKit · 한국어 UI</strong></p>
-<p align="center"><a href="https://github.com/zohijin-k/DeskKitty/releases/latest">릴리스</a> · <a href="#설치">설치</a> · <a href="#배치-예시">배치 예시</a> · <a href="#실행이-차단될-때">실행 문제</a> · <a href="docs/DEVELOPMENT.md">개발 가이드</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><a href="https://github.com/zohijin-k/DeskKitty/releases/latest">릴리스</a> · <a href="#위젯-한눈에-보기">위젯</a> · <a href="#설치">설치</a> · <a href="#배치-예시">배치 예시</a> · <a href="#실행이-차단될-때">실행 문제</a> · <a href="docs/DEVELOPMENT.md">개발 가이드</a> · <a href="LICENSE">MIT</a></p>
 
-![DeskKitty의 플립 시계, GitHub 기여 그래프, CPU와 메모리 및 저장 공간 위젯](docs/preview.png)
+## 위젯 한눈에 보기
 
-*이 문서의 이미지는 예시 데이터로 그렸습니다. 기여 기록, 시스템 수치, 할 일과 폴더 이름은 모두 가상입니다.*
+위젯 8개와 화면 왼쪽에서 열리는 보조 Dock입니다. 각 이미지를 누르면 크게 볼 수 있습니다.
+
+<table>
+  <tr>
+    <td align="center" width="33%"><a href="docs/widgets/clock.jpg"><img src="docs/widgets/clock.jpg" width="300" alt="오전 9시 41분을 가리키는 플립 시계"></a><br><strong>플립 시계</strong></td>
+    <td align="center" width="33%"><a href="docs/widgets/calendar.jpg"><img src="docs/widgets/calendar.jpg" width="300" alt="4월 16일부터 일주일을 보여 주는 달력"></a><br><strong>달력</strong></td>
+    <td align="center" width="33%"><a href="docs/widgets/weather.jpg"><img src="docs/widgets/weather.jpg" width="300" alt="서울의 기온과 구름, 최고·최저 기온"></a><br><strong>날씨</strong></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><a href="docs/widgets/reminders.jpg"><img src="docs/widgets/reminders.jpg" width="300" alt="남은 할 일 6개와 제목을 표시한 미리 알림"></a><br><strong>미리 알림</strong></td>
+    <td align="center" width="33%"><a href="docs/widgets/github.jpg"><img src="docs/widgets/github.jpg" width="300" alt="예시 기여 12건과 GitHub 기여 그래프"></a><br><strong>GitHub 잔디</strong></td>
+    <td align="center" width="33%"><a href="docs/widgets/monitor.jpg"><img src="docs/widgets/monitor.jpg" width="300" alt="CPU, 메모리, 메모리 압력과 저장 공간 사용률"></a><br><strong>시스템 모니터</strong></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><a href="docs/widgets/folders.jpg"><img src="docs/widgets/folders.jpg" width="300" alt="예시 폴더 세 개를 가로로 정리한 보관함"></a><br><strong>폴더 보관함</strong></td>
+    <td align="center" width="33%"><a href="docs/widgets/terminal.jpg"><img src="docs/widgets/terminal.jpg" width="300" alt="예시 명령과 실행 결과가 있는 터미널"></a><br><strong>터미널</strong></td>
+    <td align="center" width="33%"><a href="docs/widgets/dock.jpg"><img src="docs/widgets/dock.jpg" width="300" alt="시계 왼쪽에 펼친 보조 Dock과 앱 아이콘"></a><br><strong>보조 Dock</strong></td>
+  </tr>
+</table>
+
+[전체 예시를 한 장으로 보기](docs/widget-gallery.jpg)
+
+이미지에는 예시 데이터를 사용했습니다. 날씨, 할 일, 기여 기록, 시스템 수치, 폴더 이름과 터미널 내용은 모두 가상입니다.
 
 ## 설치
 
@@ -73,7 +95,8 @@ open .build/DeskKitty.app
 | 기능 | 사용하는 방법 |
 | --- | --- |
 | 플립 시계 | 크기와 배경 불투명도를 메뉴에서 조절합니다. |
-| 날씨 · 달력 | 국내 19개 도시 중 하나를 고릅니다. 카드를 누르면 해당 macOS 앱이 열립니다. |
+| 달력 | 가로로 넓히면 오늘부터 일주일이 표시됩니다. 카드를 누르면 캘린더가 열립니다. |
+| 날씨 | 국내 19개 도시 중 하나를 고릅니다. 카드를 누르면 날씨 앱이 열립니다. |
 | 미리 알림 | 처음에는 바로가기만 표시합니다. **위젯 관리 → 미리 알림 미리보기**에서 남은 개수, 제목 2~5개 또는 높이에 맞춤을 선택합니다. |
 | GitHub 잔디 | **위젯 관리 → 위젯 설정 → GitHub 사용자 이름**에 공개 계정명을 입력하면 기여 기록을 불러옵니다. 빈칸으로 저장하면 연결을 해제합니다. |
 | 시스템 모니터 | CPU, 메모리와 저장 공간 사용률을 보고 클릭해서 활성 상태 보기를 엽니다. |
@@ -84,6 +107,8 @@ open .build/DeskKitty.app
 **메모리 압력**은 macOS가 알려 주는 상태입니다. Memory 옆의 점은 초록색이면 정상, 노란색이면 주의, 빨간색이면 위험을 뜻합니다. 상태를 읽을 수 없을 때는 회색으로 표시됩니다. Memory 줄에 포인터를 올리면 압력 상태와 사용 중인 RAM, 전체 RAM, 스왑 사용량을 확인할 수 있습니다.
 
 ## 배치 예시
+
+![DeskKitty의 플립 시계, GitHub 기여 그래프, CPU와 메모리 및 저장 공간 위젯](docs/preview.png)
 
 ### 시계를 키울 때
 

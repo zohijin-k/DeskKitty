@@ -454,6 +454,27 @@ final class DeskConsole: NSObject, NSTextViewDelegate {
 
 #if DESKKITTY_TESTS
     extension DeskConsole {
+        /// Draw a new, offscreen console. Never run commands or copy the user's session.
+        static func exampleImage(size: NSSize) -> CGImage {
+            precondition(testing)
+            let console = DeskConsole()
+            console.place(R(origin: .zero, size: size))
+            console.glass.isHidden = true
+            console.title.stringValue = "~/Demo"
+            console.append("❯ ", promptBlue)
+            console.append("echo 'Hello, DeskKitty!'\nHello, DeskKitty!\n")
+            let view = console.base
+            view.layoutSubtreeIfNeeded()
+            let rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 3, pixelsHigh: Int(size.height) * 3,
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB,
+                bytesPerRow: 0, bitsPerPixel: 0)!
+            rep.size = size
+            view.cacheDisplay(in: view.bounds, to: rep)
+            return rep.cgImage!
+        }
+
         func checkConsole() {
             guard testing else { return }
             func require(_ ok: Bool, _ line: Int = #line) {

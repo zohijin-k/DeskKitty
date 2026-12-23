@@ -53,10 +53,13 @@ enum WidgetExamples {
             stripPanel(752)
             ctx.restoreGState()
         }
+        try gallery(calendar: calendar, reminders: reminders)
     }
 
-    private static func scene(_ name: String, height: CGFloat, colors: [Int], draw: () -> Void) throws {
-        let area = R(x: 0, y: 0, width: 824, height: height)
+    private static func scene(
+        _ name: String, width: CGFloat = 824, height: CGFloat, colors: [Int], draw: () -> Void
+    ) throws {
+        let area = R(x: 0, y: 0, width: width, height: height)
         let image = bitmap(area.size) {
             NSGradient(colors: colors.map { color($0) })!.draw(in: area, angle: 28)
             draw()
@@ -101,5 +104,105 @@ enum WidgetExamples {
             }
         }
         ctx.restoreGState()
+    }
+}
+
+extension WidgetExamples {
+    private static func gallery(calendar: TileContent, reminders: TileContent) throws {
+        precondition(testing && prefs.object(forKey: "dockApps") == nil)
+        prefs.set("서울", forKey: "weatherCity")
+        prefs.set(["/Applications/Safari.app", "/System/Applications/Notes.app"], forKey: "dockApps")
+        defer {
+            prefs.removeObject(forKey: "weatherCity")
+            prefs.removeObject(forKey: "dockApps")
+        }
+        try FileManager.default.createDirectory(atPath: "widgets", withIntermediateDirectories: true)
+        func center(_ w: CGFloat, _ h: CGFloat) -> R {
+            R(x: (360 - w) / 2, y: (216 - h) / 2, width: w, height: h)
+        }
+        var cards: [(String, String)] = []
+        func card(_ name: String, _ label: String, _ colors: [Int], _ draw: () -> Void) throws {
+            cards.append((name, label))
+            try scene("widgets/" + name, width: 360, height: 216, colors: colors, draw: draw)
+        }
+        let sea = [0x162f49, 0x387272, 0x9bb79b]
+        let sky = [0x203650, 0x4d7085, 0xa19bc2]
+        let dusk = [0x232944, 0x5b567f, 0xbc8882]
+        try card("clock", "플립 시계", sea) { clock(center(312, 162)) }
+        try card("calendar", "달력", sky) { tile(calendar, in: center(324, 90)) }
+        let weather = TileContent(0)
+        weather.weather = Conditions(
+            current: .init(temperature: 21, code: 1, isDay: 1),
+            daily: .init(highs: [24], lows: [14]))
+        try card("weather", "날씨", dusk) { tile(weather, in: center(260, 130)) }
+        reminders.lines = Array(reminders.lines.prefix(6))
+        reminders.count = reminders.lines.count
+        try card("reminders", "미리 알림", dusk) { tile(reminders, in: center(284, 162)) }
+        try card("github", "GitHub 잔디", sea) { tile(sampleActivity(), in: center(320, 138)) }
+        try card("monitor", "시스템 모니터", sky) { tile(sampleMonitor(), in: center(306, 144)) }
+        entries = Array(entries.prefix(3))
+        try card("folders", "폴더 보관함", sky) {
+            let ctx = NSGraphicsContext.current!.cgContext
+            ctx.translateBy(x: 20, y: 60)
+            glass(R(x: 0, y: 0, width: 320, height: 96), radius: 22)
+            stripPanel(320)
+        }
+        let console = center(328, 176)
+        let contents = DeskConsole.exampleImage(size: console.size)
+        try card("terminal", "터미널", dusk) {
+            glass(console, radius: 17)
+            NSGraphicsContext.current!.cgContext.draw(contents, in: console)
+        }
+        let dock = SideDock()
+        try card("dock", "보조 Dock", sea) {
+            clock(R(x: 101, y: 48, width: 232, height: 120))
+            let ctx = NSGraphicsContext.current!.cgContext
+            let scale = 196 / dock.height
+            ctx.translateBy(x: 12, y: 10)
+            ctx.scaleBy(x: scale, y: scale)
+            glass(R(x: 0, y: 0, width: 68, height: dock.height), radius: 23)
+            pill(R(x: 11, y: 65, width: 46, height: 1), 0.5, color(0xffffff, 0.24))
+            // Use the stock Downloads artwork even if the local folder has a custom icon.
+            let stock =
+                "/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/DownloadsFolder.icns"
+            for (index, button) in dock.buttons.enumerated() {
+                let icon = index == dock.buttons.count - 1 ? NSImage(contentsOfFile: stock) : button.image
+                icon?.draw(in: dock.frame(index, false))
+            }
+        }
+        try contactSheet(cards)
+    }
+
+    private static func contactSheet(_ cards: [(String, String)]) throws {
+        precondition(cards.count == 9)
+        let size = NSSize(width: 1152, height: 846)
+        let images = try cards.map { name, title in
+            let data = try Data(contentsOf: URL(fileURLWithPath: "widgets/" + name + ".jpg"))
+            return (NSBitmapImageRep(data: data)!.cgImage!, title)
+        }
+        let image = bitmap(size) {
+            let ctx = NSGraphicsContext.current!.cgContext
+            color(0x121923).setFill()
+            R(origin: .zero, size: size).fill()
+            for (i, card) in images.enumerated() {
+                let x = CGFloat(24 + (i % 3) * 372)
+                let y = CGFloat(606 - (i / 3) * 274)
+                let rect = R(x: x, y: y, width: 360, height: 216)
+                ctx.saveGState()
+                NSBezierPath(roundedRect: rect, xRadius: 13, yRadius: 13).addClip()
+                ctx.draw(card.0, in: rect)
+                ctx.restoreGState()
+                let title = NSAttributedString(
+                    string: card.1,
+                    attributes: [
+                        .foregroundColor: NSColor.white,
+                        .font: NSFont.systemFont(ofSize: 17, weight: .semibold),
+                    ])
+                title.draw(at: NSPoint(x: rect.midX - title.size().width / 2, y: y - 34))
+            }
+        }
+        let data = NSBitmapImageRep(cgImage: image).representation(
+            using: .jpeg, properties: [.compressionFactor: 0.9])!
+        try data.write(to: URL(fileURLWithPath: "widget-gallery.jpg"))
     }
 }

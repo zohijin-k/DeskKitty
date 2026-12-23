@@ -20,7 +20,12 @@ Apple Silicon Mac과 Swift 6.1 이상을 권장합니다. Swift 5 언어 모드�
 
 ## README 이미지 만들기
 
-`make test`를 실행하면 `Tests/WidgetExamples.swift`가 가상 데이터와 위젯 그리기 함수로 예시 세 장을 만듭니다. `smart-layout.jpg`, `reminders.jpg`, `folders.jpg`를 검토한 뒤 필요한 파일만 `.build/`에서 `docs/`로 복사합니다. 실제 화면 캡처, 계정, 경로, 디스플레이 식별자나 테스트 로그는 포함하지 않습니다.
+`make test`는 가상 데이터와 앱의 그리기 함수를 사용해 `.build/`에 이미지를 생성합니다.
+
+- `Tests/WidgetExamples.swift`에서 위젯 8개와 보조 Dock을 각각 `widgets/`에 저장하고 같은 순서로 `widget-gallery.jpg`에 모읍니다.
+- 배치 예시는 `smart-layout.jpg`, `reminders.jpg`, `folders.jpg`로 저장합니다. `Tests/Preview.swift`는 시계와 모니터, 기여 그래프를 함께 그린 `preview.png`를 만듭니다.
+
+이미지와 메타데이터를 확인하고 필요한 파일만 같은 하위 경로로 `docs/`에 복사합니다. 실제 화면 캡처, 계정, 경로, 디스플레이 식별자나 테스트 로그는 포함하지 않습니다.
 
 ## 코드 구조
 

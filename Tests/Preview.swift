@@ -4,20 +4,8 @@ import Cocoa
 /// No screen capture, network requests, bookmarks or reminders are needed.
 func renderPreview() throws {
     let size = NSSize(width: 824, height: 326)
-    let monitor = TileContent(4)
-    monitor.stats.cpu = 24
-    monitor.stats.memory = 57
-    monitor.stats.pressure = .normal
-    monitor.stats.disk = 40
-    let activity = TileContent(3)
-    var garden = Garden()
-    let calendar = Calendar(identifier: .gregorian)
-    for n in 0..<371 {
-        let date = calendar.date(byAdding: .day, value: -n, to: Date())!
-        let level = n == 0 ? 4 : (n * 19 + n / 5 + n * n / 33) % 5
-        garden.days[ymd(date)] = Garden.Cell(level: level, count: level * 3)
-    }
-    activity.garden = garden
+    let monitor = sampleMonitor()
+    let activity = sampleActivity()
     let image = bitmap(size) {
         let ctx = NSGraphicsContext.current!.cgContext
         let area = R(origin: .zero, size: size)
@@ -46,4 +34,26 @@ func renderPreview() throws {
     }
     let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
     try data?.write(to: URL(fileURLWithPath: "preview.png"))
+}
+
+func sampleMonitor() -> TileContent {
+    let monitor = TileContent(4)
+    monitor.stats.cpu = 24
+    monitor.stats.memory = 57
+    monitor.stats.pressure = .normal
+    monitor.stats.disk = 40
+    return monitor
+}
+
+func sampleActivity() -> TileContent {
+    let activity = TileContent(3)
+    var garden = Garden()
+    let calendar = Calendar(identifier: .gregorian)
+    for n in 0..<371 {
+        let date = calendar.date(byAdding: .day, value: -n, to: Date())!
+        let level = n == 0 ? 4 : (n * 19 + n / 5 + n * n / 33) % 5
+        garden.days[ymd(date)] = Garden.Cell(level: level, count: level * 3)
+    }
+    activity.garden = garden
+    return activity
 }
