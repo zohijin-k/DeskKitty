@@ -16,7 +16,7 @@ namespace DeskKitty.Checks;
 
 /// <summary>
 /// Runs in a separate test build with temporary settings and sample data. It needs a signed-in
-/// Windows desktop and never contacts GitHub or the weather service.
+/// Windows desktop and never contacts GitHub.
 /// </summary>
 internal static class Suite
 {
@@ -38,9 +38,6 @@ internal static class Suite
         Lines.Add(text);
         File.WriteAllLines(Path.Combine(output, "checks.txt"), Lines);
     }
-
-    public static void Trace(string text) => Say($"  {text}: " + string.Join(" < ", new StackTrace(1).GetFrames().Select(f => f.GetMethod()?.Name)
-        .Where(n => n is not (null or "InvokeHandlersImpl" or "RaiseEventImpl" or "RaiseEvent" or "InvokeImpl" or "Invoke" or "RunInternal" or "Run" or "LegacyInvokeImpl" or "WrappedInvoke")).Take(22)));
 
     private static void Wait(double seconds, Func<bool>? until = null)
     {
@@ -331,15 +328,7 @@ internal static class Suite
             Check(!t.Expanded, $"{when}: Esc closes the large terminal");
             t.Clear();
 
-            foreach (var way in new[] { 0, 2, 3, 1 })
-            {
-                Menus.Way = way;
-                Menu = null;
-                Click(Pixel(kitty.Clock, kitty.Clock.ActualWidth / 4, 40), true);
-                Say($"  {when}: way {way} {(Menu is null ? "none" : Menu.IsOpen ? "open" : "closed")}, {State(window)}");
-                if (way != 1 && Menu is not null) Menu.IsOpen = false;
-                Wait(0.3);
-            }
+            Click(Pixel(kitty.Clock, kitty.Clock.ActualWidth / 4, 40), true);
             Check(Menu is { IsOpen: true }, $"{when}: menu opens");
             if (Menu is { IsOpen: true } menu)
             {
@@ -352,6 +341,27 @@ internal static class Suite
                 Check(!menu.IsOpen, $"{when}: a click elsewhere closes the menu");
             }
             if (raised) Under(kitty, 0, when);
+
+            Click(Pixel(kitty.Clock, kitty.Clock.ActualWidth / 4, 40), true);
+            Click(Pixel(Menu!.Items.OfType<MenuItem>().First(i => ((string)i.Header).StartsWith("위젯 자유 편집")), 60, 12));
+            Check(kitty.Editor.Active, $"{when}: choosing a menu item starts editing");
+            var home = kitty.Window(Piece.Focus).Frame;
+            var from = Middle(kitty.Window(Piece.Focus));
+            SetCursorPos(from.X, from.Y);
+            Wait(0.2);
+            mouse_event(2, 0, 0, 0, 0);
+            for (var i = 1; i <= 10; i++)
+            {
+                SetCursorPos(from.X - 9 * i, from.Y + 11 * i);
+                Wait(0.03);
+            }
+            mouse_event(4, 0, 0, 0, 0);
+            Wait(0.4);
+            var dragged = kitty.Editor.Frame(Piece.Focus);
+            Check(dragged.X < home.X - 40 && dragged.Y > home.Y + 40, $"{when}: dragging moves the pomodoro from {home} to {dragged}");
+            Screen(raised ? "07-dragging-raised" : "07-dragging");
+            Key(0x1B);
+            Check(!kitty.Editor.Active && kitty.Window(Piece.Focus).Frame == home, $"{when}: Esc cancels editing");
 
             Click(Pixel(kitty.Todo, 60, 60));
             var todo = kitty.TodoWindow;
