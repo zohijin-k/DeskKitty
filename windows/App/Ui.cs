@@ -35,19 +35,35 @@ internal static class Menus
 
     public static Separator Line() => new();
 
+#if DESKKITTY_TESTS
+    public static int Way = 1;
+#endif
+    private static Window? anchor;
+
     public static ContextMenu Open(params IEnumerable<object?> items)
     {
         var menu = new ContextMenu { Placement = PlacementMode.MousePoint };
         foreach (var i in items) if (i is not null) menu.Items.Add(i);
-        menu.Opened += (_, _) =>
-        {
-            // Without activation the menu would stay open after a click in another application.
-            if (PresentationSource.FromVisual(menu) is HwndSource source) Native.SetForegroundWindow(source.Handle);
-        };
-        menu.IsOpen = true;
 #if DESKKITTY_TESTS
         Checks.Suite.Menu = menu;
+        menu.Closed += (_, _) => Checks.Suite.Trace("menu closed by");
+        if (Way == 0) menu.Opened += (_, _) => { if (PresentationSource.FromVisual(menu) is HwndSource source) Native.SetForegroundWindow(source.Handle); };
+        if (Way != 1) { menu.IsOpen = true; if (Way == 2 && PresentationSource.FromVisual(menu) is HwndSource s) Native.SetForegroundWindow(s.Handle); return menu; }
 #endif
+        // A menu needs an active window of its own application, or a click elsewhere does not close it.
+        // Activating the menu's popup itself makes WPF drop the keyboard focus and close the menu.
+        if (anchor is null)
+        {
+            anchor = new WidgetWindow("DeskKitty 메뉴", null, Level.Normal, true);
+            anchor.Deactivated += (_, _) => { if (anchor.Tag is ContextMenu open) open.IsOpen = false; };
+        }
+        ((WidgetWindow)anchor).Place(new(Displays.Primary.Frame.X, Displays.Primary.Frame.Y, 1, 1));
+        anchor.Tag = null;
+        anchor.Show();
+        Native.SetForegroundWindow(new WindowInteropHelper(anchor).Handle);
+        menu.Closed += (_, _) => { if (anchor.Tag == menu) { anchor.Tag = null; anchor.Hide(); } };
+        menu.IsOpen = true;
+        anchor.Tag = menu;
         return menu;
     }
 }

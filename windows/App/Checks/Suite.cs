@@ -39,6 +39,9 @@ internal static class Suite
         File.WriteAllLines(Path.Combine(output, "checks.txt"), Lines);
     }
 
+    public static void Trace(string text) => Say($"  {text}: " + string.Join(" < ", new StackTrace(1).GetFrames().Select(f => f.GetMethod()?.Name)
+        .Where(n => n is not (null or "InvokeHandlersImpl" or "RaiseEventImpl" or "RaiseEvent" or "InvokeImpl" or "Invoke" or "RunInternal" or "Run" or "LegacyInvokeImpl" or "WrappedInvoke")).Take(22)));
+
     private static void Wait(double seconds, Func<bool>? until = null)
     {
         var end = DateTime.UtcNow.AddSeconds(seconds);
@@ -305,6 +308,8 @@ internal static class Suite
             Check(ClassOf(top) == "Windows.UI.Core.CoreWindow", "widgets can be clicked");
             return;
         }
+        Native.SetWindowPos(window, 0, 60, 640, 700, 360, 0x40); // Keep the widgets clickable.
+        Wait(0.5);
         var t = kitty.Terminal;
         foreach (var raised in new[] { false, true })
         {
@@ -326,7 +331,15 @@ internal static class Suite
             Check(!t.Expanded, $"{when}: Esc closes the large terminal");
             t.Clear();
 
-            Click(Pixel(kitty.Clock, kitty.Clock.ActualWidth / 4, 40), true);
+            foreach (var way in new[] { 0, 2, 3, 1 })
+            {
+                Menus.Way = way;
+                Menu = null;
+                Click(Pixel(kitty.Clock, kitty.Clock.ActualWidth / 4, 40), true);
+                Say($"  {when}: way {way} {(Menu is null ? "none" : Menu.IsOpen ? "open" : "closed")}, {State(window)}");
+                if (way != 1 && Menu is not null) Menu.IsOpen = false;
+                Wait(0.3);
+            }
             Check(Menu is { IsOpen: true }, $"{when}: menu opens");
             if (Menu is { IsOpen: true } menu)
             {
