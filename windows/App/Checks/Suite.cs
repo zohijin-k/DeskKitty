@@ -296,9 +296,13 @@ internal static class Suite
     /// <summary>Uses widgets the way a person does, first over an open application and then after Win+D.</summary>
     private static void Hands(Kitty kitty, nint window)
     {
-        if (At(Middle(kitty.Window(Piece.Clock))) != kitty.Window(Piece.Clock).Handle)
+        // The gap between the two halves of the clock is transparent, so aim at one of them.
+        var top = At(Pixel(kitty.Clock, kitty.Clock.ActualWidth / 4, 40));
+        if (top != kitty.Window(Piece.Clock).Handle)
         {
-            Say($"  skipped: {ClassOf(At(Middle(kitty.Window(Piece.Clock))))} covers the desktop");
+            // New Windows accounts on build machines may show a full-screen setup page.
+            Say($"  not checked: {ClassOf(top)} covers the widgets");
+            Check(ClassOf(top) == "Windows.UI.Core.CoreWindow", "widgets can be clicked");
             return;
         }
         var t = kitty.Terminal;
