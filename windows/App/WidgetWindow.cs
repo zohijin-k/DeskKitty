@@ -57,6 +57,9 @@ internal class WidgetWindow : Window
             if (value == Level.Desk) Desk.Add(Handle);
             else Desk.Remove(Handle);
             Topmost = value == Level.Top;
+            // Desk also changes this flag directly, so the WPF property may already hold the new value and do nothing.
+            Native.SetWindowPos(Handle, value == Level.Top ? Native.HWND_TOPMOST : Native.HWND_NOTOPMOST, 0, 0, 0, 0,
+                Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER);
             if (value == Level.Desk) Desk.Sync();
         }
     }

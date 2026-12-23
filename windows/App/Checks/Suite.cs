@@ -204,6 +204,13 @@ internal static class Suite
 
     private static bool restores;
 
+    private static bool Pinned(WidgetWindow w) => ((long)Native.GetWindowLongPtr(w.Handle, Native.GWL_EXSTYLE) & Native.WS_EX_TOPMOST) != 0;
+
+    private static void EditingOnTop(Kitty kitty)
+    {
+        foreach (var key in Pieces.All.Where(Settings.Now.Shows)) Check(Pinned(kitty.Window(key)), $"{key} stays above other windows while editing");
+    }
+
     private static void Layers(Kitty kitty, nint window)
     {
         {
@@ -323,6 +330,7 @@ internal static class Suite
             Check(At(Middle(t.Window)) == t.Window.Handle, $"{when}: the large terminal is in front");
             foreach (var key in Pieces.All.Where(k => k != Piece.Terminal && Settings.Now.Shows(k)))
                 Check(Depth(kitty.Window(key).Handle) > Depth(t.Window.Handle), $"{when}: {key} covers the large terminal");
+            Check(!Pinned(t.Window), $"{when}: other applications can cover the large terminal");
             Screen(raised ? "06-terminal-raised" : "06-terminal-large");
             Key(0x1B);
             Check(!t.Expanded, $"{when}: Esc closes the large terminal");
@@ -345,6 +353,7 @@ internal static class Suite
             Click(Pixel(kitty.Clock, kitty.Clock.ActualWidth / 4, 40), true);
             Click(Pixel(Menu!.Items.OfType<MenuItem>().First(i => ((string)i.Header).StartsWith("위젯 자유 편집")), 60, 12));
             Check(kitty.Editor.Active, $"{when}: choosing a menu item starts editing");
+            EditingOnTop(kitty);
             var home = kitty.Window(Piece.Focus).Frame;
             var from = Middle(kitty.Window(Piece.Focus));
             SetCursorPos(from.X, from.Y);
@@ -392,6 +401,7 @@ internal static class Suite
         Native.SetForegroundWindow(window);
         Wait(1);
         Under(kitty, window, "after using widgets");
+        foreach (var key in Pieces.All) Check(!Pinned(kitty.Window(key)), $"{key} is no longer above other windows");
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowTextW(nint h, System.Text.StringBuilder text, int max);
@@ -529,6 +539,7 @@ internal static class Suite
         editor.Begin();
         Wait(0.6);
         Check(editor.Active && editor.CoverCount == shown.Count && editor.Bar!.IsVisible && editor.Bar.IsActive);
+        EditingOnTop(kitty);
         Screen("07-editing");
         editor.StartDrag(Piece.Clock);
         var clock = editor.Frame(Piece.Clock);
@@ -674,6 +685,7 @@ internal static class Suite
         Screen("13-scaled");
         kitty.Editor.Begin();
         Wait(0.6);
+        EditingOnTop(kitty);
         Screen("14-scaled-editing");
         kitty.Editor.End(false);
         SetScale(0);
