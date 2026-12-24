@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <RootNamespace>DeskKitty</RootNamespace>
+    <AssemblyName>DeskKitty</AssemblyName>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>DeskKitty.ico</ApplicationIcon>
+    <StartupObject>DeskKitty.Program</StartupObject>
+    <NoWarn>$(NoWarn);WFO0003;CA1416</NoWarn>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(DeskKittyTests)' == 'true'">
+    <DefineConstants>$(DefineConstants);DESKKITTY_TESTS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(DeskKittyTests)' != 'true'">
+    <Compile Remove="Checks/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/DeskKitty.Core.csproj" />
+  </ItemGroup>
+</Project>
