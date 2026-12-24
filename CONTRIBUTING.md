@@ -9,7 +9,7 @@
 3. `make test-core`와 `make build`로 환경을 확인합니다. 화면이 필요한 기능은 로그인한 Mac에서 `make test`로 확인합니다.
 4. 수정한 동작과 실패하던 사례를 테스트에 추가합니다. `make lint`와 관련 검사를 실행한 뒤 PR에 결과와 미확인 사항을 적습니다.
 
-세부 구조와 명령은 [개발 가이드](docs/DEVELOPMENT.md)에 있습니다. 문서만 바꿀 때는 해당 링크와 설명을 확인하면 됩니다.
+세부 구조와 명령은 [개발 가이드](docs/DEVELOPMENT.md)에 있습니다. Windows 버전은 Mac 없이 [Windows 안내](windows/README.md#소스에서-빌드)대로 빌드합니다. 문서만 바꿀 때는 해당 링크와 설명을 확인하면 됩니다.
 
 ## 오류를 제보할 때
 

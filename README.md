@@ -1,7 +1,8 @@
 <p align="center"><img src="docs/icon.png" width="108" alt="DeskKitty 고양이 두 마리"></p>
 <h1 align="center">DeskKitty</h1>
-<p align="center"><strong>macOS 14+ · Apple Silicon · Swift &amp; AppKit · 한국어 UI</strong></p>
-<p align="center"><a href="https://github.com/zohijin-k/DeskKitty/releases/latest">릴리스</a> · <a href="#위젯-한눈에-보기">위젯</a> · <a href="#설치">설치</a> · <a href="#배치-예시">배치 예시</a> · <a href="#실행이-차단될-때">실행 문제</a> · <a href="docs/DEVELOPMENT.md">개발 가이드</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><strong>바탕화면 위젯과 보조 Dock · macOS 14+ (Apple Silicon) · Windows 11 (미리보기) · 한국어 UI</strong></p>
+<p align="center"><strong><a href="https://github.com/zohijin-k/DeskKitty/releases/latest/download/DeskKitty.zip">Mac용 받기</a></strong> · <strong><a href="https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.2/DeskKitty-Windows-Setup.exe">Windows용 받기 (미리보기)</a></strong><br>받은 뒤에는 <a href="#zip으로-설치">Mac 설치 방법</a> 또는 <a href="#windows-미리보기">Windows 설치 방법</a>을 따라 하세요.</p>
+<p align="center"><a href="https://github.com/zohijin-k/DeskKitty/releases">릴리스</a> · <a href="#위젯-한눈에-보기">위젯</a> · <a href="#설치">설치</a> · <a href="#배치-예시">배치 예시</a> · <a href="#실행이-차단될-때">실행 문제</a> · <a href="docs/DEVELOPMENT.md">개발 가이드</a> · <a href="LICENSE">MIT</a></p>
 
 ## 위젯 한눈에 보기
 
@@ -30,11 +31,13 @@
 
 [전체 예시를 한 장으로 보기](docs/widget-gallery.jpg)
 
-이미지에는 예시 데이터를 사용했습니다. 날씨, 할 일, 기여 기록, 시스템 수치, 폴더 이름과 터미널 내용은 모두 가상입니다.
+이미지는 Mac 버전이며 예시 데이터를 사용했습니다. Windows 화면은 [Windows 안내](windows/README.md)에 있습니다. 날씨, 할 일, 기여 기록, 시스템 수치, 폴더 이름과 터미널 내용은 모두 가상입니다.
 
 ## 설치
 
-DeskKitty는 macOS 메뉴 막대에서 바탕화면 위젯과 보조 Dock을 관리하는 앱입니다. **Apple Silicon(M 시리즈)과 macOS 14 이상**이 필요합니다. Intel Mac은 지원하지 않습니다. 기종과 macOS 버전은  → 이 Mac에 관하여에서 확인할 수 있습니다.
+DeskKitty는 바탕화면 위젯과 보조 Dock을 관리하는 앱입니다. Mac용과 Windows용이 따로 있습니다. **Windows PC라면 [Windows (미리보기)](#windows-미리보기)로 바로 가세요.**
+
+Mac에서는 메뉴 막대에서 앱을 관리합니다. **Apple Silicon(M 시리즈)과 macOS 14 이상**이 필요합니다. Intel Mac은 지원하지 않습니다. 기종과 macOS 버전은  → 이 Mac에 관하여에서 확인할 수 있습니다.
 
 ### ZIP으로 설치
 
@@ -73,7 +76,29 @@ shasum -a 256 "$HOME/Downloads/DeskKitty.zip"
 
 </details>
 
+### Windows (미리보기)
+
+**Windows 11, 64비트**를 권장합니다. 위젯 9개와 보조 Dock이 모두 들어 있으며 아직 미리보기 버전입니다.
+
+1. [DeskKitty-Windows-Setup.exe](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.2/DeskKitty-Windows-Setup.exe)를 받아 실행합니다. 관리자 권한은 필요하지 않습니다.
+2. 바탕 화면에 위젯이 나타나면 설치된 상태입니다. **위젯을 우클릭**하거나 작업 표시줄 오른쪽 **∧ 안의 고양이**를 누르면 메뉴가 열립니다.
+
+설치하지 않고 쓰려면 [DeskKitty-Windows.zip](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.2/DeskKitty-Windows.zip)의 압축을 풀고 `DeskKitty.exe`를 실행합니다.
+
+유료 코드 서명 인증서가 없어서 경고가 나올 수 있습니다. **위 링크에서 받은 파일이 맞을 때만** 다음과 같이 진행하세요.
+
+| 경고 | 진행 방법 |
+| --- | --- |
+| Edge의 ‘일반적으로 다운로드되지 않습니다’ | 다운로드 목록에서 파일에 마우스를 올리고 **⋯ → 유지**를 누릅니다. 확인 창이 나오면 **자세히 표시 → 그래도 유지**를 누릅니다. |
+| ‘Windows의 PC 보호’ | **추가 정보 → 실행**을 누릅니다. |
+
+실행 버튼 없이 차단되면 PC의 스마트 앱 컨트롤이 켜져 있을 수 있습니다. 이 앱 때문에 보안 기능을 끄는 것은 권하지 않습니다.
+
+사용법, Mac 버전과 다른 점, 알려진 한계는 [Windows 안내](windows/README.md)에 있습니다. **이 아래의 설명은 Mac 버전 기준입니다.**
+
 ### 소스 빌드
+
+Mac 버전을 빌드하는 방법입니다. Windows 버전은 [Windows 안내](windows/README.md#소스에서-빌드)를 참고하세요.
 
 Xcode 또는 Apple Command Line Tools가 필요합니다. 개발 도구가 없으면 터미널에서 `xcode-select --install`을 실행한 뒤 설치가 끝날 때까지 기다립니다.
 

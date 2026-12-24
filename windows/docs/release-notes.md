@@ -14,4 +14,4 @@ DeskKitty를 Windows에서 쓰는 두 번째 미리보기 버전입니다. **Win
 
 설치 없이 쓰려면 `DeskKitty-Windows.zip`의 압축을 풀고 `DeskKitty.exe`를 실행하세요.
 
-[사용법, 맥 버전과 다른 점, 알려진 한계](https://github.com/zohijin-k/DeskKitty/blob/windows/windows/README.md) · 문제가 있으면 [이슈](https://github.com/zohijin-k/DeskKitty/issues)에 남겨 주세요.
+[사용법, 맥 버전과 다른 점, 알려진 한계](https://github.com/zohijin-k/DeskKitty/blob/main/windows/README.md) · 문제가 있으면 [이슈](https://github.com/zohijin-k/DeskKitty/issues)에 남겨 주세요.

@@ -1,5 +1,7 @@
 # 개발 가이드
 
+이 문서는 Mac 버전을 다룹니다. Windows 버전의 코드는 `windows/`에 있으며 빌드 방법은 [Windows 안내](../windows/README.md#소스에서-빌드)를 참고하세요.
+
 Apple Silicon Mac과 Swift 6.1 이상을 권장합니다. Swift 5 언어 모드와 macOS 14 배포 대상을 사용합니다. 별도 패키지나 API 키는 필요 없습니다.
 
 ## 실행과 검사
