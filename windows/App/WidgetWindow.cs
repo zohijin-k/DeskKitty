@@ -126,10 +126,18 @@ internal class WidgetWindow : Window
 
     /// <summary>Widgets are hidden rather than closed. Transient windows call Close directly.</summary>
     public bool Transient { get; init; }
+    private bool discarded;
+
+    /// <summary>Close a widget window that is no longer needed.</summary>
+    public void Discard()
+    {
+        discarded = true;
+        Close();
+    }
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        if (!Quitting && !Transient) e.Cancel = true;
+        if (!Quitting && !Transient && !discarded) e.Cancel = true;
         base.OnClosing(e);
     }
 

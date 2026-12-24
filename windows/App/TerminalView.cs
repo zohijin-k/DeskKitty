@@ -30,7 +30,7 @@ internal sealed class TerminalView : Decorator
     private readonly TextBlock title = Note(12, FontWeights.SemiBold), status = Note(11, FontWeights.Medium), hint = Note(11, FontWeights.Medium);
     private readonly TextBlock placeholder = Note(12.5, FontWeights.Normal);
     private readonly Ellipse light = new() { Width = 6, Height = 6, Margin = new(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
-    private readonly IconButton launch, reset, erase, zoom, run;
+    private readonly IconButton launch, add, reset, erase, zoom, close, run;
     private readonly Grid prompt = new() { Margin = new(16, 8, 8, 4) };
     private readonly WidgetWindow window;
     private CommandJob? job;
@@ -41,6 +41,8 @@ internal sealed class TerminalView : Decorator
     public bool Busy => job is not null;
     public Box Compact { get; private set; } = new(0, 0, 380, 178);
     public WidgetWindow Window => window;
+    public Action Adding { get; init; } = () => { };
+    public Action Closing { get; init; } = () => { };
 
     private static TextBlock Note(double size, FontWeight weight) => new()
     {
@@ -50,16 +52,18 @@ internal sealed class TerminalView : Decorator
 
     public static string StartFolder => Directory.Exists(Settings.Now.TerminalHome) ? Settings.Now.TerminalHome : Shell.Home;
 
-    public TerminalView(Action menu)
+    public TerminalView(string name, Action menu)
     {
         launch = new(Icon.Prompt, "현재 폴더에서 터미널 열기", OpenTerminal);
+        add = new(Icon.Plus, "새 터미널 창  Ctrl+N", () => Adding());
+        close = new(Icon.Cross, "이 터미널 닫기  Ctrl+W", () => Closing(), 15) { Visibility = Visibility.Collapsed };
         reset = new(Icon.Refresh, "시작 경로로 돌아가기", () => UseStartFolder(true));
         erase = new(Icon.Eraser, "출력 지우기  Ctrl+L", Clear);
         zoom = new(Icon.Expand, "", Toggle, 15);
         run = new(Icon.Enter, "", () => { if (Busy) Stop(); else Execute(); });
 
         var header = new DockPanel { Height = 38, Margin = new(9, 0, 9, 0) };
-        foreach (var b in new[] { zoom, erase, reset }) { DockPanel.SetDock(b, Dock.Right); header.Children.Add(b); }
+        foreach (var b in new[] { close, zoom, erase, reset, add }) { DockPanel.SetDock(b, Dock.Right); header.Children.Add(b); }
         header.Children.Add(launch);
         title.FontFamily = Paint.Mono;
         title.Foreground = Brushes.White;
@@ -110,7 +114,8 @@ internal sealed class TerminalView : Decorator
         footer.MouseRightButtonUp += (_, e) => { e.Handled = true; menu(); };
 
         directory = StartFolder;
-        window = new("터미널", this, focusable: true);
+        window = new(name, this, focusable: true);
+        window.Activated += (_, _) => Desk.Lift(window.Handle); // Terminals may overlap on a small screen.
         Update();
         Arrange();
     }
@@ -132,9 +137,19 @@ internal sealed class TerminalView : Decorator
         var control = Keyboard.Modifiers == ModifierKeys.Control;
         if (e.Key == Key.Escape && Expanded) Collapse();
         else if (control && e.Key == Key.L) Clear();
+        else if (control && e.Key == Key.N) { if (!e.IsRepeat) Adding(); }
+        else if (control && e.Key == Key.W) { if (!e.IsRepeat) Closing(); }
         else if (control && e.Key == Key.C && Busy && input.SelectionLength == 0 && log.Selection.IsEmpty) Stop();
         else return;
         e.Handled = true;
+    }
+
+    /// <summary>The only terminal cannot be closed, and there is a limit to how many can be opened.</summary>
+    public void SetPeers(bool several, bool full)
+    {
+        close.Visibility = several ? Visibility.Visible : Visibility.Collapsed;
+        add.IsEnabled = !full;
+        add.ToolTip = full ? $"터미널은 {Pieces.Terminals.Length}개까지 열 수 있습니다" : "새 터미널 창  Ctrl+N";
     }
 
     private static string Short(string path) =>

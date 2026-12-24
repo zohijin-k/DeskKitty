@@ -110,6 +110,47 @@ internal sealed class LayoutEditor
         if (Saved.Remove(key)) Persist();
     }
 
+    /// <summary>Save a spot for a new terminal. <paramref name="open"/> makes it visible.</summary>
+    public void AddTerminal(Piece key, Piece source, Action open)
+    {
+        var before = Shown();
+        var display = Displays.For(before[source]);
+        var spot = DefaultLayout.NextTerminal(before[source], display.Work, [.. before.Values], display == Displays.Primary);
+        open();
+        history.Forget(key);
+        Saved[key] = spot;
+        Hold(before);
+    }
+
+    public void CloseTerminal(Piece key, Action close)
+    {
+        var before = Shown();
+        before.Remove(key);
+        close();
+        history.Forget(key);
+        Saved.Remove(key);
+        Hold(before);
+    }
+
+    private Arrangement Shown()
+    {
+        var visible = app.Options.Visible;
+        return new(app.Frames.Where(p => visible.Contains(p.Key)));
+    }
+
+    /// <summary>Save the spots of automatically placed widgets that would move otherwise.</summary>
+    private void Hold(Arrangement before)
+    {
+        while (true)
+        {
+            var now = Resolve();
+            var moved = before.Where(p => !Saved.ContainsKey(p.Key) && now[p.Key] != p.Value).ToList();
+            if (moved.Count == 0) break;
+            foreach (var (key, box) in moved) Saved[key] = box;
+        }
+        Persist();
+    }
+
     /// <summary>Apply a size chosen in the menu to a widget that was already moved by hand.</summary>
     public void Preset(Piece key, Extent size)
     {
@@ -130,7 +171,7 @@ internal sealed class LayoutEditor
     public void Begin()
     {
         if (Active) return;
-        app.Terminal.Collapse();
+        foreach (var terminal in app.Terminals.Values) terminal.Collapse();
         app.Dock.Hide();
         staged = app.Frames;
         draft = history.Copy();

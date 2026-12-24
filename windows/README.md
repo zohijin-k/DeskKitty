@@ -45,6 +45,7 @@ Get-FileHash "$HOME\Downloads\DeskKitty-Windows-Setup.exe"
 | 날씨 지역 고르기 | 날씨 위젯을 누르거나 메뉴 → **위젯 설정 → 날씨 지역** |
 | 일정 추가 | 일정 위젯을 누르고 입력한 뒤 Enter |
 | 오늘 할 일 체크하기 | 메뉴 → **위젯 켜고 끄기 → To do list**를 켭니다. 아래 설명을 참고하세요. |
+| 터미널 여러 개 열기 | 터미널 위쪽의 **＋**를 누릅니다. 4개까지 열 수 있고, 창마다 폴더와 출력이 따로입니다. 두 개 이상일 때 **×**로 닫습니다. |
 | 폴더 보관 | 보관함에 폴더를 끌어 놓거나 **＋ 폴더 추가**를 누릅니다. |
 | 보조 Dock 열기 | 화면 왼쪽 끝에 포인터를 잠깐 댑니다. |
 | PC를 켤 때 자동 실행 | 메뉴 → **Windows 시작 시 실행** (처음에는 꺼져 있습니다) |
@@ -77,7 +78,7 @@ Get-FileHash "$HOME\Downloads\DeskKitty-Windows-Setup.exe"
 
 </details>
 
-터미널에서는 Enter로 실행, Shift + Enter로 줄바꿈, Ctrl + Enter로 확대, Ctrl + C로 중지, Ctrl + L로 지우기를 합니다. 명령은 현재 사용자 권한으로 실행되며, 현재 폴더만 다음 명령에 이어집니다.
+터미널에서는 Enter로 실행, Shift + Enter로 줄바꿈, Ctrl + Enter로 확대, Ctrl + C로 중지, Ctrl + L로 지우기, Ctrl + N으로 새 창 열기, Ctrl + W로 창 닫기를 합니다. 명령은 현재 사용자 권한으로 실행되며, 현재 폴더만 다음 명령에 이어집니다.
 
 > **폴더를 제거할 때** ‘보관함에서만 빼기’는 바로가기만 지웁니다. ‘휴지통으로 이동’은 실제 폴더와 내용을 옮깁니다.
 
@@ -86,7 +87,6 @@ Get-FileHash "$HOME\Downloads\DeskKitty-Windows-Setup.exe"
 | 맥 | Windows |
 | --- | --- |
 | 미리 알림 위젯은 미리 알림 앱과 연결 | 일정 위젯. 이 PC에만 저장하며 다른 앱과 동기화하지 않습니다. |
-| 터미널 창을 4개까지 | 한 개 |
 | zsh | PowerShell 7. 없으면 Windows에 포함된 PowerShell 5.1 |
 | 메모리 압력 | Windows에는 같은 값이 없어 메모리 부족 신호, 커밋 사용량과 RAM 사용률로 상태를 정합니다. |
 | 배경 흐림 효과 | 더 진한 반투명 배경 |

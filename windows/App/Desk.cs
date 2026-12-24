@@ -75,6 +75,23 @@ internal static class Desk
         return order;
     }
 
+    /// <summary>Put one widget in front of the other widgets without leaving the desktop level.</summary>
+    public static void Lift(nint hwnd)
+    {
+        if (Ordering || !Members.Contains(hwnd)) return;
+        var order = Order();
+        var first = order.FindIndex(h => Members.Contains(h) && Native.IsWindowVisible(h) && Topmost(h) == Topmost(hwnd));
+        if (first < 0 || order[first] == hwnd) return;
+        Ordering = true;
+        try
+        {
+            Native.SetWindowPos(hwnd, first == 0 ? Native.HWND_TOP : order[first - 1], 0, 0, 0, 0,
+                Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER);
+        }
+        finally { Ordering = false; }
+        Sync();
+    }
+
     private static bool Topmost(nint h) => ((long)Native.GetWindowLongPtr(h, Native.GWL_EXSTYLE) & Native.WS_EX_TOPMOST) != 0;
 
     public static void Sync()

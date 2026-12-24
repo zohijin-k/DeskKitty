@@ -33,21 +33,25 @@ public readonly record struct Box(double X, double Y, double W, double H)
 }
 
 /// <summary>Names are persisted with the layout. Add new widgets at the end.</summary>
-public enum Piece { Clock, Weather, Calendar, Reminders, Shelf, Garden, Monitor, Terminal, Focus, Today }
+public enum Piece { Clock, Weather, Calendar, Reminders, Shelf, Garden, Monitor, Terminal, Focus, Today, Terminal2, Terminal3, Terminal4 }
 
 public static class Pieces
 {
     public static readonly Piece[] All = Enum.GetValues<Piece>();
+    public static readonly Piece[] Terminals = [Piece.Terminal, Piece.Terminal2, Piece.Terminal3, Piece.Terminal4];
+    /// <summary>One of each widget, without the additional terminals.</summary>
+    public static readonly Piece[] Kinds = Array.FindAll(All, p => p == Piece.Terminal || !p.IsTerminal());
+    public static bool IsTerminal(this Piece p) => Array.IndexOf(Terminals, p) >= 0;
 
     private static readonly string[] Labels =
-        ["시계", "날씨", "달력", "일정", "폴더", "GitHub 잔디", "시스템 모니터", "터미널", "포모도로", "To do list"];
+        ["시계", "날씨", "달력", "일정", "폴더", "GitHub 잔디", "시스템 모니터", "터미널", "포모도로", "To do list", "터미널 2", "터미널 3", "터미널 4"];
 
     public static string Label(this Piece p) => Labels[(int)p];
 
     public static Extent Minimum(this Piece p) => p switch
     {
         Piece.Focus => new(200, 64),
-        Piece.Terminal => new(285, 148),
+        Piece.Terminal or Piece.Terminal2 or Piece.Terminal3 or Piece.Terminal4 => new(285, 148),
         Piece.Clock => new(154, 80),
         Piece.Weather => new(122, 62),
         Piece.Calendar => new(146, 60),

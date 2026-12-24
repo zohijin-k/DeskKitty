@@ -85,6 +85,7 @@ internal static class Suite
                 Step("to-do categories", () => Categories(kitty));
                 Step("categories with a real mouse", () => WithApplication(w => CategoryHands(kitty, w)));
                 Step("terminal", () => Terminal(kitty));
+                Step("several terminals", () => Terminals(kitty));
                 Step("folders", () => Folders(kitty));
                 Step("layout editor", () => Editing(kitty));
                 Step("pomodoro buttons", () => Pomodoro(kitty));
@@ -150,7 +151,7 @@ internal static class Suite
         kitty.Start();
         Wait(1.5);
         Placed(kitty);
-        foreach (var key in Pieces.All) Check(Displays.Primary.Work.Contains(kitty.Window(key).Frame) || !Settings.Now.Shows(key));
+        foreach (var key in Pieces.Kinds) Check(Displays.Primary.Work.Contains(kitty.Window(key).Frame) || !Settings.Now.Shows(key));
         Check(!kitty.Window(Piece.Terminal).IsVisible && !kitty.Window(Piece.Garden).IsVisible);
         Check(kitty.Monitor.Load is { Cpu: not null, Disk: not null, Memory.Pressure: not Pressure.Unavailable });
         Screen("01-first-run");
@@ -178,12 +179,12 @@ internal static class Suite
         foreach (var (name, key) in cards)
         {
             Flip(name);
-            foreach (var k in Pieces.All) Check(kitty.Window(k).IsVisible == (k != key && k != Piece.Today), $"{name} off: {k}");
+            foreach (var k in Pieces.Kinds) Check(kitty.Window(k).IsVisible == (k != key && k != Piece.Today), $"{name} off: {k}");
             if (Displays.Primary.Work.W >= 1900)
-                foreach (var k in Pieces.All.Where(k => k != key)) Check(kitty.Frames[k] == before[k], $"{name} off: {k} moved from {before[k]} to {kitty.Frames[k]}");
+                foreach (var k in Pieces.Kinds.Where(k => k != key)) Check(kitty.Frames[k] == before[k], $"{name} off: {k} moved from {before[k]} to {kitty.Frames[k]}");
             if (key == Piece.Weather) Screen("02-without-weather");
             Flip(name);
-            Check(kitty.Window(key).IsVisible && Pieces.All.All(k => kitty.Frames[k] == before[k]), $"{name} on again");
+            Check(kitty.Window(key).IsVisible && Pieces.Kinds.All(k => kitty.Frames[k] == before[k]), $"{name} on again");
         }
         Placed(kitty);
     }
@@ -325,6 +326,15 @@ internal static class Suite
         Wait(0.4);
     }
 
+    /// <summary>A key together with Ctrl.</summary>
+    private static void Chord(byte key)
+    {
+        keybd_event(0x11, 0, 0, 0);
+        Key(key);
+        keybd_event(0x11, 0, 2, 0);
+        Wait(0.5);
+    }
+
     private static void Write(string text)
     {
         var inputs = text.SelectMany(c => new[] { 4u, 6u }.Select(f => new INPUT { Type = 1, Scan = c, Flags = f })).ToArray();
@@ -373,6 +383,19 @@ internal static class Suite
             Key(0x1B);
             Check(!t.Expanded, $"{when}: Esc closes the large terminal");
             t.Clear();
+            if (!raised)
+            {
+                var frames = kitty.Frames;
+                Chord(0x4E);
+                Check(kitty.Terminals.Count == 2 && kitty.Terminals.ContainsKey(Piece.Terminal2), "Ctrl+N opens another terminal");
+                if (kitty.Terminals.TryGetValue(Piece.Terminal2, out var other))
+                {
+                    Write("echo second");
+                    Check(other.Draft == "echo second" && t.Draft.Length == 0, $"typing goes to the new terminal: {other.Draft}/{t.Draft}");
+                    Chord(0x57);
+                }
+                Check(kitty.Terminals.Count == 1 && frames.Same(kitty.Frames), "Ctrl+W closes it and nothing moved");
+            }
 
             Click(Pixel(kitty.Clock, kitty.Clock.ActualWidth / 4, 40), true);
             Check(Menu is { IsOpen: true }, $"{when}: menu opens");
@@ -439,7 +462,7 @@ internal static class Suite
         Native.SetForegroundWindow(window);
         Wait(1);
         Under(kitty, window, "after using widgets");
-        foreach (var key in Pieces.All) Check(!Pinned(kitty.Window(key)), $"{key} is no longer above other windows");
+        foreach (var key in Pieces.Kinds) Check(!Pinned(kitty.Window(key)), $"{key} is no longer above other windows");
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowTextW(nint h, System.Text.StringBuilder text, int max);
@@ -510,6 +533,123 @@ internal static class Suite
         Check(t.CurrentFolder == Shell.Home);
         Run("echo 'Hello, DeskKitty!'", null);
         Directory.Delete(folder);
+    }
+
+    private static void Terminals(Kitty kitty)
+    {
+        var s = Settings.Now;
+        Arrangement Shown() => new(kitty.Frames.Where(p => s.Shows(p.Key)));
+        void Same(Arrangement expected, string when)
+        {
+            var now = Shown();
+            Check(now.Same(expected), $"{when}: " + string.Join(" ", Pieces.All.Where(k => now.GetValueOrDefault(k) != expected.GetValueOrDefault(k))
+                .Select(k => $"{k} {expected.GetValueOrDefault(k)} -> {now.GetValueOrDefault(k)}")));
+        }
+        void Run(Piece key, string code)
+        {
+            kitty.Terminals[key].Draft = code;
+            kitty.Terminals[key].Execute();
+        }
+        void Done(Piece key)
+        {
+            Wait(25, () => !kitty.Terminals[key].Busy);
+            Check(!kitty.Terminals[key].Busy, $"{key} finished");
+        }
+        var before = Shown();
+        Check(!kitty.Editor.Custom && s.TerminalWindows is [Piece.Terminal]);
+        kitty.CloseTerminal(Piece.Terminal);
+        Check(kitty.Terminal.Window.IsVisible, "the only terminal stays");
+        for (var i = 1; i < 4; i++) Press(kitty.Terminals[Pieces.Terminals[i - 1]], "새 터미널 창  Ctrl+N");
+        Wait(0.5);
+        var all = Shown();
+        Check(s.TerminalWindows.Count == 4 && all.Count == before.Count + 3 && before.All(p => all[p.Key] == p.Value), "four terminals, others unmoved");
+        foreach (var a in Pieces.Terminals)
+        {
+            Say($"  {a.Label()} {all[a]}");
+            Check(Displays.Primary.Work.Contains(all[a]));
+            if (Displays.Primary.Work.W >= 1900) Check(all.All(p => p.Key == a || !p.Value.Intersects(all[a])), $"{a} has its own space");
+        }
+        Placed(kitty);
+        Under(kitty, 0, "four terminals");
+        kitty.AddTerminal();
+        Check(kitty.Terminals.Count == 4, "limit");
+
+        // Folders, output and commands are separate.
+        var two = kitty.Terminals[Piece.Terminal2];
+        Run(Piece.Terminal, "cd $env:windir; '첫 번째'");
+        Run(Piece.Terminal2, "cd $env:TEMP; '두 번째'");
+        Check(kitty.Terminal.Busy && two.Busy, "two commands at once");
+        Run(Piece.Terminal4, "'네 번째'");
+        foreach (var key in new[] { Piece.Terminal, Piece.Terminal2, Piece.Terminal4 }) Done(key);
+        Check(kitty.Terminal.CurrentFolder != two.CurrentFolder && two.LogText.Contains("두 번째") && !two.LogText.Contains("첫 번째"), "separate sessions");
+        Screen("06-terminals");
+
+        // On a small screen they overlap. Using one brings it in front of the others.
+        foreach (var key in new[] { Piece.Terminal, Piece.Terminal3, Piece.Terminal2, Piece.Terminal4 })
+        {
+            kitty.Terminals[key].Focus(true);
+            Wait(0.4);
+            var depth = Depth(kitty.Window(key).Handle);
+            if (!kitty.Window(key).IsActive) Say($"  not checked: {key} could not be activated, foreground {ClassOf(Native.GetForegroundWindow())}");
+            else Check(Pieces.All.Where(k => k != key && s.Shows(k)).All(k => Depth(kitty.Window(k).Handle) > depth), $"{key} is in front of the other widgets");
+        }
+        Under(kitty, 0, "after using each terminal");
+        Same(all, "after using each terminal");
+
+        // Switching the widget off keeps every session.
+        var folder = two.CurrentFolder;
+        s.Terminal = false;
+        kitty.Apply();
+        Check(kitty.Terminals.Values.All(t => !t.Window.IsVisible), "all are hidden");
+        kitty.AddTerminal();
+        Wait(0.3);
+        Check(kitty.Terminals.Count == 4 && kitty.Terminals[Piece.Terminal2] == two && two.CurrentFolder == folder && two.Window.IsVisible, "all are back");
+        Same(all, "off and on");
+
+        // Closing one asks when a command is running and leaves the others alone.
+        var three = kitty.Terminals[Piece.Terminal3];
+        Run(Piece.Terminal3, "Start-Sleep 60");
+        Wait(1);
+        void Answer(bool accept) => OnSheet = sheet => sheet.Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            Wait(0.3);
+            if (!accept) Screen("06-terminal-close");
+            (accept ? sheet.Accept : sheet.Cancel!).RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        });
+        Answer(false);
+        Press(three, "이 터미널 닫기  Ctrl+W");
+        Check(three.Busy && three.Window.IsVisible && s.TerminalWindows.Count == 4, "cancel keeps it running");
+        Answer(true);
+        Press(three, "이 터미널 닫기  Ctrl+W");
+        OnSheet = null;
+        Wait(8, () => !three.Busy);
+        Check(!three.Busy && !kitty.Terminals.ContainsKey(Piece.Terminal3), "closed and stopped");
+        Arrangement Without(params Piece[] keys) => new(all.Where(p => !keys.Contains(p.Key)));
+        Same(Without(Piece.Terminal3), "third closed");
+        kitty.CloseTerminal(Piece.Terminal);
+        Check(s.TerminalWindows is [Piece.Terminal2, Piece.Terminal4] && !kitty.Terminal.Window.IsVisible, "the first can be closed too");
+        Same(Without(Piece.Terminal3, Piece.Terminal), "first closed");
+        Placed(kitty);
+
+        // The open windows and their places survive a restart.
+        Settings.Load();
+        s = Settings.Now;
+        Check(s.TerminalWindows is [Piece.Terminal2, Piece.Terminal4] && s.Profiles.Resolve(Displays.All)[Piece.Terminal4] == all[Piece.Terminal4], "saved");
+        kitty.Editor.Begin();
+        Check(kitty.Editor.CoverCount == Shown().Count);
+        kitty.Editor.ResetPreview();
+        kitty.Editor.End(false);
+        Same(Without(Piece.Terminal3, Piece.Terminal), "editing cancelled");
+        kitty.AddTerminal();
+        Check(s.TerminalWindows.Contains(Piece.Terminal) && kitty.Terminal.Window.IsVisible, "the first number is used again");
+        kitty.CloseTerminal(Piece.Terminal2);
+        kitty.CloseTerminal(Piece.Terminal4);
+        kitty.Editor.ResetAll();
+        kitty.Apply();
+        Same(before, "back to one");
+        Check(kitty.Terminals.Count == 1 && !kitty.Editor.Custom);
+        Run(Piece.Terminal, "echo 'Hello, DeskKitty!'");
+        Done(Piece.Terminal);
     }
 
     // Folders
@@ -681,7 +821,7 @@ internal static class Suite
         toggles.Items.OfType<MenuItem>().First(i => (string)i.Header == "To do list").RaiseEvent(new(MenuItem.ClickEvent));
         Wait(0.5);
         Check(kitty.Window(Piece.Today).IsVisible && kitty.Window(Piece.Reminders).IsVisible, "both lists are visible");
-        foreach (var k in Pieces.All.Where(k => k != Piece.Today)) Check(kitty.Frames[k] == before[k], $"{k} stays in place");
+        foreach (var k in Pieces.Kinds.Where(k => k != Piece.Today)) Check(kitty.Frames[k] == before[k], $"{k} stays in place");
         Placed(kitty);
         Screen("15-today-empty");
         var study = Group(list);
@@ -783,7 +923,7 @@ internal static class Suite
         window.Reload();
     }
 
-    private static void Choose(DependencyObject window, string button, string item)
+    private static void Press(DependencyObject window, string button)
     {
         IEnumerable<Button> Buttons(DependencyObject from)
         {
@@ -794,9 +934,14 @@ internal static class Suite
                 foreach (var inner in Buttons(child)) yield return inner;
             }
         }
-        var found = Buttons(window).FirstOrDefault(b => System.Windows.Automation.AutomationProperties.GetName(b) == button);
+        var found = Buttons(window).FirstOrDefault(b => b.IsVisible && System.Windows.Automation.AutomationProperties.GetName(b) == button);
         Check(found is not null, $"button {button}");
         found?.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+    }
+
+    private static void Choose(DependencyObject window, string button, string item)
+    {
+        Press(window, button);
         Wait(0.3);
         var choice = Menu?.Items.OfType<MenuItem>().FirstOrDefault(i => (string)i.Header == item);
         Check(choice is not null, $"menu item {item}");
