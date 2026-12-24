@@ -19,7 +19,7 @@
 
 **1. 파일을 받습니다.** 누르면 다운로드가 바로 시작됩니다.
 
-**👉 [Windows용 DeskKitty 받기](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.5/DeskKitty-Windows-Setup.exe)**
+**👉 [Windows용 DeskKitty 받기](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.6/DeskKitty-Windows-Setup.exe)**
 
 <details>
 <summary><strong>‘일반적으로 다운로드되지 않습니다’라고 나올 때</strong></summary>
@@ -80,7 +80,7 @@
 
 설치하지 않고 압축 파일로 바로 실행할 수 있습니다.
 
-1. [압축 파일 받기](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.5/DeskKitty-Windows.zip)를 누릅니다.
+1. [압축 파일 받기](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.6/DeskKitty-Windows.zip)를 누릅니다.
 2. 받은 파일을 마우스 오른쪽 버튼으로 누르고 **압축 풀기**를 누릅니다. 압축을 풀지 않고 열면 실행되지 않을 수 있습니다.
 3. 새로 생긴 폴더에서 고양이 그림의 **DeskKitty**를 두 번 누릅니다. 파란 창이 나오면 **추가 정보 → 실행**을 누릅니다.
 
