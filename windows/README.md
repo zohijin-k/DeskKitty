@@ -61,7 +61,7 @@ Get-FileHash "$HOME\Downloads\DeskKitty-Windows-Setup.exe"
 | 완료하기 | 위젯을 눌러 연 창에서 | 위젯에서 바로 |
 | 완료한 일 | 목록에서 빠집니다 | 오늘 하루 체크된 채로 남습니다 |
 
-<img src="docs/categories.jpg" width="330" alt="학교 공부, 식물 관찰, 수영으로 나눈 오늘 할 일과 고양이 얼굴 모양의 체크 표시">
+<img src="docs/categories.jpg" width="330" alt="학교 공부, 식물 관찰, 수영으로 나눈 To do list와 고양이 얼굴 모양의 체크 표시">
 
 **To do list 쓰기**
 
