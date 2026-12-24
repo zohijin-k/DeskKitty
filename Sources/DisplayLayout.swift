@@ -3,13 +3,23 @@ import Foundation
 
 /// Raw values are persisted. Append widgets without renumbering existing cases.
 enum Piece: Int, CaseIterable, Codable {
-    case clock, weather, calendar, reminders, shelf, garden, monitor, terminal, focus
-    var label: String { ["시계", "날씨", "달력", "미리 알림", "폴더", "GitHub 잔디", "시스템 모니터", "터미널", "포모도로"][rawValue] }
-    var isCard: Bool { self != .clock && self != .shelf && self != .terminal }
+    case clock, weather, calendar, reminders, shelf, garden, monitor, terminal, focus, today, terminal2,
+        terminal3, terminal4
+    static let terminals: [Piece] = [.terminal, .terminal2, .terminal3, .terminal4]
+    var isTerminal: Bool { Self.terminals.contains(self) }
+    var label: String {
+        [
+            "시계", "날씨", "달력", "미리 알림", "폴더", "GitHub 잔디", "시스템 모니터", "터미널", "포모도로", "To do list", "터미널 2",
+            "터미널 3",
+            "터미널 4",
+        ][rawValue]
+    }
+    var isCard: Bool { self != .clock && self != .shelf && !isTerminal }
     var minimum: CGSize {
         switch self {
         case .focus: return CGSize(width: 200, height: 64)
-        case .terminal: return CGSize(width: 285, height: 148)
+        case .today: return CGSize(width: 160, height: 121)
+        case .terminal, .terminal2, .terminal3, .terminal4: return CGSize(width: 285, height: 148)
         case .clock: return CGSize(width: 154, height: 80)
         case .weather: return CGSize(width: 122, height: 62)
         case .calendar: return CGSize(width: 146, height: 60)
