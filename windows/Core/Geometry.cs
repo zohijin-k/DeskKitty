@@ -40,7 +40,7 @@ public static class Pieces
     public static readonly Piece[] All = Enum.GetValues<Piece>();
 
     private static readonly string[] Labels =
-        ["시계", "날씨", "달력", "할 일", "폴더", "GitHub 잔디", "시스템 모니터", "터미널", "포모도로", "오늘 할 일"];
+        ["시계", "날씨", "달력", "일정", "폴더", "GitHub 잔디", "시스템 모니터", "터미널", "포모도로", "To do list"];
 
     public static string Label(this Piece p) => Labels[(int)p];
 

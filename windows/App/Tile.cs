@@ -137,8 +137,8 @@ internal sealed class CalendarTile() : Tile("달력")
     }
 }
 
-/// <summary>The general to-do list, or today's list with categories and check boxes.</summary>
-internal sealed class TodoTile(bool daily = false) : Tile(daily ? "오늘 할 일" : "할 일")
+/// <summary>The schedule (upcoming items with dates), or today's to-do list with categories and check boxes.</summary>
+internal sealed class TodoTile(bool daily = false) : Tile(daily ? "To do list" : "일정")
 {
     public static readonly int[] Colors = [0xffbfab, 0x9be1ff, 0xb3edd6, 0xffdf92, 0xd9c2ff];
     public TodoList List = new();
@@ -183,7 +183,7 @@ internal sealed class TodoTile(bool daily = false) : Tile(daily ? "오늘 할 �
         overflow = 0;
         var day = DateTime.Today;
         var items = List.Today(day).SelectMany(s => s.Items).ToList();
-        var title = g.Label("오늘 할 일", 16, 18, 14, FontWeights.Bold);
+        var title = g.Label("To do list", 16, 18, 14, FontWeights.Bold);
         var used = items.Count == 0 ? 0
             : g.Label($"{items.Count(i => i.Done is not null)}/{items.Count}", w - 17, 18, 15, FontWeights.Bold, align: TextAlignment.Right);
         if (w - 33 - title - used > 82)
@@ -269,18 +269,18 @@ internal sealed class TodoTile(bool daily = false) : Tile(daily ? "오늘 할 �
         {
             var mid = h / 2;
             g.Draw(Icon.List, 32, mid, 24, false);
-            g.Label("할 일", 56, mid - (Mode == 0 ? 0 : 9), 14, FontWeights.SemiBold);
+            g.Label("일정", 56, mid - (Mode == 0 ? 0 : 9), 14, FontWeights.SemiBold);
             if (Mode > 0) g.Label(open.Count == 0 ? "모두 완료" : $"{open.Count}개 남음", 56, mid + 11, 11, FontWeights.Medium, alpha: 0.84);
             return;
         }
-        g.Label("할 일", 16, 18, 14, FontWeights.Bold);
+        g.Label("일정", 16, 18, 14, FontWeights.Bold);
         g.Pill(new(15, 33, w - 30, 0.8), 0.4, Paint.Brush(Paint.White, 0.25));
         var center = 33 + (h - 33) / 2;
         if (Mode == 0 || (open.Count == 0 && List.Items.Count == 0))
         {
             g.Draw(Icon.List, w - 25, 18, 17, false);
             g.Draw(Icon.List, w / 2, center - 12, 27, false);
-            g.Label(Mode == 0 ? "목록 열기" : "할 일 추가", w / 2, center + 17, 13, FontWeights.Medium, align: TextAlignment.Center);
+            g.Label(Mode == 0 ? "목록 열기" : "일정 추가", w / 2, center + 17, 13, FontWeights.Medium, align: TextAlignment.Center);
             return;
         }
         g.Label(open.Count > 999 ? "999+" : $"{open.Count}", w - 17, 18, open.Count > 99 ? 15 : 21, FontWeights.Bold, align: TextAlignment.Right);
@@ -289,7 +289,7 @@ internal sealed class TodoTile(bool daily = false) : Tile(daily ? "오늘 할 �
         {
             var done = open.Count == 0;
             g.Draw(done ? Icon.Check : Icon.List, w / 2, center - 12, 27, false, done ? 0xb3edd6 : Paint.White);
-            g.Label(done ? "모두 완료" : "남은 할 일", w / 2, center + 17, 13, FontWeights.Medium, align: TextAlignment.Center);
+            g.Label(done ? "모두 완료" : "남은 일정", w / 2, center + 17, 13, FontWeights.Medium, align: TextAlignment.Center);
             return;
         }
         // Show as many different items as possible before wrapping longer titles.

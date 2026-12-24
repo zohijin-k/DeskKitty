@@ -26,7 +26,7 @@
     <td width="33%" valign="top"><a href="docs/widgets/weather.jpg"><img src="docs/widgets/weather.jpg" width="300" alt="서울의 기온과 구름, 최고·최저 기온"></a><br><strong>날씨</strong><br>고른 도시의 지금 날씨와 기온</td>
   </tr>
   <tr>
-    <td width="33%" valign="top"><a href="docs/widgets/reminders.jpg"><img src="docs/widgets/reminders.jpg" width="300" alt="남은 할 일 6개와 제목을 표시한 미리 알림"></a><br><strong>미리 알림</strong><br>남은 할 일 목록. Windows에서는 ‘할 일’</td>
+    <td width="33%" valign="top"><a href="docs/widgets/reminders.jpg"><img src="docs/widgets/reminders.jpg" width="300" alt="남은 할 일 6개와 제목을 표시한 미리 알림"></a><br><strong>미리 알림</strong><br>남은 할 일 목록. Windows에서는 ‘일정’</td>
     <td width="33%" valign="top"><a href="docs/widgets/github.jpg"><img src="docs/widgets/github.jpg" width="300" alt="예시 기여 12건과 GitHub 기여 그래프"></a><br><strong>GitHub 잔디</strong><br>개발자를 위한 공개 기여 기록</td>
     <td width="33%" valign="top"><a href="docs/widgets/monitor.jpg"><img src="docs/widgets/monitor.jpg" width="300" alt="CPU, 메모리, 메모리 압력과 저장 공간 사용률"></a><br><strong>시스템 모니터</strong><br>CPU, 메모리, 저장 공간 사용량</td>
   </tr>
@@ -37,7 +37,7 @@
   </tr>
   <tr>
     <td width="33%" valign="top"><a href="docs/widgets/dock.jpg"><img src="docs/widgets/dock.jpg" width="300" alt="시계 왼쪽에 펼친 보조 Dock과 앱 아이콘"></a><br><strong>보조 Dock</strong><br>화면 왼쪽 끝에 포인터를 대면 열리는 앱 모음</td>
-    <td colspan="2" valign="top">GitHub 잔디와 터미널은 처음에 꺼져 있습니다. 필요할 때만 켜면 됩니다.<br><br><a href="docs/widget-gallery.jpg">전체 예시를 한 장으로 보기</a></td>
+    <td colspan="2" valign="top">GitHub 잔디와 터미널은 처음에 꺼져 있습니다. 필요할 때만 켜면 됩니다. Windows에는 오늘 할 일을 체크하는 <strong>To do list</strong> 위젯이 하나 더 있습니다.<br><br><a href="docs/widget-gallery.jpg">전체 예시를 한 장으로 보기</a></td>
   </tr>
 </table>
 
@@ -96,7 +96,7 @@ shasum -a 256 "$HOME/Downloads/DeskKitty.zip"
 1. [DeskKitty-Windows-Setup.exe](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.2/DeskKitty-Windows-Setup.exe) 파일을 받아 실행합니다. 관리자 권한은 필요 없습니다.
 2. 바탕 화면에 위젯이 나타나면 성공입니다. **위젯을 우클릭**하면 메뉴가 열립니다.
 
-위젯 9개와 보조 Dock이 모두 들어 있습니다. 아직 미리보기 버전이라 어색한 부분이 있을 수 있습니다.
+위젯 10개와 보조 Dock이 들어 있습니다. 아직 미리보기 버전이라 어색한 부분이 있을 수 있습니다.
 
 <details>
 <summary><strong>Windows에서 경고가 나올 때</strong></summary>

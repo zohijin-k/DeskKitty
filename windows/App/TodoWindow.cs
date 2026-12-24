@@ -16,7 +16,7 @@ internal sealed class TodoWindow : WidgetWindow
 {
     private const double Wide = 420, Tall = 520;
     private readonly TodoList list;
-    /// <summary>Today's list has categories. The general list has dates.</summary>
+    /// <summary>Today's to-do list has categories. The schedule has dates.</summary>
     private readonly bool daily;
     private readonly Action changed;
     private readonly Action<TodoItem> transfer;
@@ -31,7 +31,7 @@ internal sealed class TodoWindow : WidgetWindow
     private bool showDone;
 
     public TodoWindow(TodoList list, bool daily, Action changed, Action<TodoItem> transfer, Func<bool> canTransfer)
-        : base(daily ? "오늘 할 일" : "할 일", null, Level.Normal, true)
+        : base(daily ? "To do list" : "일정", null, Level.Normal, true)
     {
         (this.list, this.daily, this.transfer, this.canTransfer) = (list, daily, transfer, canTransfer);
         this.changed = changed;
@@ -229,7 +229,7 @@ internal sealed class TodoWindow : WidgetWindow
             rows.Children.Add(new TextBlock
             {
                 Text = daily ? "오늘 할 일을 입력하고 Enter를 누르세요.\n‘＋ 분류 추가’를 누르면 공부, 운동처럼 나눌 수 있습니다."
-                    : done.Count == 0 ? "위에 할 일을 입력하고 Enter를 누르세요." : "모두 완료했습니다.",
+                    : done.Count == 0 ? "위에 일정을 입력하고 Enter를 누르세요." : "모두 완료했습니다.",
                 FontSize = 13, Foreground = Paint.Brush(Paint.White, 0.7), Margin = new(4, 14, 0, 14),
             });
         for (var i = 0; !daily && i < open.Count; i++) rows.Children.Add(Row(open[i], TodoTile.Colors[i % TodoTile.Colors.Length]));
@@ -260,10 +260,10 @@ internal sealed class TodoWindow : WidgetWindow
         var row = new DockPanel { Margin = new(0, 1, 0, 1), MinHeight = 32 };
         var mark = new Button
         {
-            Width = 30, MinHeight = 30, Padding = new(0), Background = Brushes.Transparent, ToolTip = finished ? "다시 할 일로" : "완료",
+            Width = 30, MinHeight = 30, Padding = new(0), Background = Brushes.Transparent, ToolTip = finished ? "완료 취소" : "완료",
             Content = daily ? new TodoMark(finished, tint) : new Ellipse { Width = 15, Height = 15, Stroke = Paint.Brush(tint), StrokeThickness = 1.8, Fill = finished ? Paint.Brush(tint) : Brushes.Transparent },
         };
-        AutomationProperties.SetName(mark, $"{item.Title} {(finished ? "다시 할 일로" : "완료")}");
+        AutomationProperties.SetName(mark, $"{item.Title} {(finished ? "완료 취소" : "완료")}");
         mark.Click += (_, _) => { item.Done = finished ? null : DateTime.Now; Commit(); };
         row.Children.Add(mark);
         var remove = new IconButton(DeskKitty.Icon.Trash, "삭제", () => { list.Items.Remove(item); Commit(); }, 14);
@@ -280,7 +280,7 @@ internal sealed class TodoWindow : WidgetWindow
         {
             List<object> moves = [];
             if (daily && list.Grouped) moves.Add(Menus.Group("분류 옮기기", Choices(list.GroupOf(item), g => { item.Group = g?.Id; Commit(); })));
-            if (canTransfer()) moves.Add(Menus.Item(daily ? "‘할 일’로 옮기기" : "‘오늘 할 일’로 옮기기", () => { transfer(item); Fill(); }));
+            if (canTransfer()) moves.Add(Menus.Item(daily ? "‘일정’으로 옮기기" : "‘To do list’로 옮기기", () => { transfer(item); Fill(); }));
             return moves;
         }
         var options = new Button
@@ -299,7 +299,7 @@ internal sealed class TodoWindow : WidgetWindow
         DockPanel.SetDock(options, Dock.Right);
         if (!daily || Moves().Count > 0) row.Children.Add(options);
         var title = new TextBox { Text = item.Title, FontSize = 13.5, Background = Brushes.Transparent, Padding = new(4, 5, 4, 5), MaxLength = 300, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(title, "할 일 제목");
+        AutomationProperties.SetName(title, Title + " 제목");
         title.LostKeyboardFocus += (_, _) =>
         {
             var text = TodoList.Clean(title.Text);

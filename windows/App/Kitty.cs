@@ -330,8 +330,8 @@ internal sealed partial class Kitty
         yield return Toggle("플립 시계", S.Clock, v => S.Clock = v);
         yield return Toggle("날씨", S.Weather, v => S.Weather = v);
         yield return Toggle("달력", S.Calendar, v => S.Calendar = v);
-        yield return Toggle("할 일", S.Todo, v => S.Todo = v);
-        yield return Toggle("오늘 할 일", S.Today, v => S.Today = v);
+        yield return Toggle("일정", S.Todo, v => S.Todo = v);
+        yield return Toggle("To do list", S.Today, v => S.Today = v);
         yield return Menus.Item("GitHub 잔디", () =>
         {
             if (!S.Garden && S.GitHubUser.Length == 0) ChooseGitHub();
@@ -359,8 +359,8 @@ internal sealed partial class Kitty
     {
         yield return Menus.Group("날씨 지역", Cities());
         yield return Menus.Item(S.GitHubUser.Length == 0 ? "GitHub 사용자 이름…" : $"GitHub · @{S.GitHubUser}…", ChooseGitHub);
-        yield return Menus.Group("할 일 미리보기", TodoList.Modes.Select((name, i) => (object)Menus.Item(name, () => Change(() => S.TodoMode = i), S.TodoMode == i)));
-        if (S.Today) yield return Menus.Item("오늘 할 일 분류 추가…", () =>
+        yield return Menus.Group("일정 미리보기", TodoList.Modes.Select((name, i) => (object)Menus.Item(name, () => Change(() => S.TodoMode = i), S.TodoMode == i)));
+        if (S.Today) yield return Menus.Item("To do list 분류 추가…", () =>
         {
             OpenToday();
             dailyWindow!.NewGroup();
@@ -400,7 +400,7 @@ internal sealed partial class Kitty
             editor.Preset(Piece.Clock, new(Math.Ceiling(4.18 * n), Math.Ceiling(2.16 * n)));
             S.ClockPercent = n;
         }), S.ClockPercent == n)));
-        string[] names = ["날씨", "달력", "할 일"], sizes = ["작게", "중간", "크게"];
+        string[] names = ["날씨", "달력", "일정"], sizes = ["작게", "중간", "크게"];
         yield return Menus.Group("위젯별 크기", names.Select((name, i) => (object)Menus.Group(name, CardSizes.Options[i].Select((size, n) =>
             (object)Menus.Item($"{sizes[n]}   {size.W} × {size.H}", () => Change(() =>
             {

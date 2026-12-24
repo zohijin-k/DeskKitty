@@ -172,7 +172,7 @@ internal static class Suite
             menu.Items.OfType<MenuItem>().First(i => (string)i.Header == name).RaiseEvent(new(MenuItem.ClickEvent));
             Wait(0.3);
         }
-        (string Name, Piece Key)[] cards = [("날씨", Piece.Weather), ("달력", Piece.Calendar), ("할 일", Piece.Reminders)];
+        (string Name, Piece Key)[] cards = [("날씨", Piece.Weather), ("달력", Piece.Calendar), ("일정", Piece.Reminders)];
         var before = kitty.Frames;
         foreach (var (name, key) in cards)
         {
@@ -677,7 +677,7 @@ internal static class Suite
         var before = kitty.Frames;
         Check(!kitty.Window(Piece.Today).IsVisible, "today's list starts switched off");
         var toggles = kitty.MenuItems().OfType<MenuItem>().First(i => (string)i.Header == "위젯 켜고 끄기");
-        toggles.Items.OfType<MenuItem>().First(i => (string)i.Header == "오늘 할 일").RaiseEvent(new(MenuItem.ClickEvent));
+        toggles.Items.OfType<MenuItem>().First(i => (string)i.Header == "To do list").RaiseEvent(new(MenuItem.ClickEvent));
         Wait(0.5);
         Check(kitty.Window(Piece.Today).IsVisible && kitty.Window(Piece.Reminders).IsVisible, "both lists are visible");
         foreach (var k in Pieces.All.Where(k => k != Piece.Today)) Check(kitty.Frames[k] == before[k], $"{k} stays in place");
@@ -721,13 +721,13 @@ internal static class Suite
 
         // Move an item to the general list and back through the real menus.
         var moving = list.Items[^1];
-        Choose(kitty.DailyWindow, "도서관 가기 옮기기", "‘할 일’로 옮기기");
+        Choose(kitty.DailyWindow, "도서관 가기 옮기기", "‘일정’으로 옮기기");
         Check(kitty.Todos.Items.Contains(moving) && !list.Items.Contains(moving) && moving.Group is null, "moved to the general list");
         kitty.DailyWindow.Hide();
         kitty.OpenTodos();
         Wait(0.5);
         Screen("16-general");
-        Choose(kitty.TodoWindow!, "도서관 가기 날짜와 옮기기", "‘오늘 할 일’로 옮기기");
+        Choose(kitty.TodoWindow!, "도서관 가기 날짜와 옮기기", "‘To do list’로 옮기기");
         Check(!kitty.Todos.Items.Contains(moving) && list.Items.Contains(moving), "and back to today");
         Check(File.ReadAllText(Store.At("today.json")).Contains("도서관 가기") && !File.ReadAllText(Store.At("todo.json")).Contains("도서관 가기"), "both files are saved");
         kitty.TodoWindow!.Hide();
@@ -928,14 +928,17 @@ internal static class Suite
         load.Show(24, 40, new(16 * gb, 7 * gb, 12 * gb, 24 * gb, false));
         var todos = new TodoList();
         for (var i = 0; i < Samples.Titles.Length; i++) todos.Add(Samples.Titles[i], i == 0 ? DateTime.Today : null)!.Created = day.AddMinutes(-i);
+        var groups = new TodoList();
+        Group(groups);
         ShelfEntry[] folders = [.. new[] { "여행 사진", "드로잉", "독서 노트" }.Select(n => new ShelfEntry(new(), n))];
         (string, string, FrameworkElement, double, double, int)[] items =
         [
             ("clock", "플립 시계", clock, 334, 173, 0), ("calendar", "달력", new CalendarTile { Day = day }, 344, 90, 1),
-            ("weather", "날씨", new WeatherTile { Weather = Samples.Weather }, 230, 116, 2), ("todo", "할 일", new TodoTile { List = todos }, 280, 160, 2),
+            ("weather", "날씨", new WeatherTile { Weather = Samples.Weather }, 230, 116, 2), ("todo", "일정", new TodoTile { List = todos }, 280, 160, 2),
             ("github", "GitHub 잔디", new GardenTile { Garden = Samples.Garden(day), Today = day }, 340, 146, 0),
             ("monitor", "시스템 모니터", new MonitorTile { Load = load }, 300, 150, 1),
             ("folders", "폴더 보관함", new ShelfView { Entries = folders }, 370, 96, 1), ("focus", "포모도로", new FocusView(), 320, 102, 1),
+            ("today", "To do list", new TodoTile(true) { List = groups }, 270, 218, 2),
         ];
         (int, int)[] tones = [(0x1c3350, 0x9ab596), (0x24395a, 0xa29dc8), (0x272846, 0xc08a7e)];
         var sheet = new DrawingVisual();
@@ -951,7 +954,7 @@ internal static class Suite
                 view.Measure(new(vw, vh));
                 view.Arrange(new(0, 0, vw, vh));
                 view.UpdateLayout();
-                var x = 20 + i % 3 * (w + 20) + (i >= 6 ? (w + 20) / 2 : 0);
+                var x = 20 + i % 3 * (w + 20);
                 var y = 20 + i / 3 * step;
                 var fill = new LinearGradientBrush(((SolidColorBrush)Paint.Brush(tones[tone].Item1)).Color, ((SolidColorBrush)Paint.Brush(tones[tone].Item2)).Color, new Point(0, 1), new Point(1, 0));
                 g.DrawRoundedRectangle(fill, null, new(x, y, w, h), 14, 14);
@@ -963,8 +966,6 @@ internal static class Suite
         image.Render(sheet);
         Save(image, "gallery");
 
-        var groups = new TodoList();
-        Group(groups);
         var card = new TodoTile(true) { List = groups, Width = 250, Height = 230 };
         card.Measure(new(250, 230));
         card.Arrange(new(0, 0, 250, 230));
