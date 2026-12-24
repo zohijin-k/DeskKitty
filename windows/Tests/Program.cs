@@ -328,15 +328,14 @@ internal static class Program
         Require(TodoList.GroupName(new string('가', 50)).Length == TodoList.GroupNameLength);
         var first = list.Add("과제 제출", null, study)!;
         var second = list.Add("일지 제출", null, study)!;
-        var dated = list.Add("발표", today, study)!;
-        (first.Created, second.Created) = (today.AddHours(1), today.AddHours(2));
+        var third = list.Add("발표", today, study)!;
         var sections = list.Today(today);
         Require(sections.Select(s => s.Group).SequenceEqual([study, dive, null]) && sections[1].Items.Count == 0 && sections[2].Items.Single() == loose);
-        Require(sections[0].Items.SequenceEqual([dated, first, second]));
+        Require(sections[0].Items.SequenceEqual([first, second, third]));
         // Finished items keep their place today and leave tomorrow. The rest stays.
         first.Done = today.AddHours(23.9);
-        Require(list.Today(today)[0].Items.SequenceEqual([dated, first, second]) && list.FinishedBefore(today).Count == 0);
-        Require(list.Today(today.AddDays(1))[0].Items.SequenceEqual([dated, second]) && list.FinishedBefore(today.AddDays(1)).Single() == first);
+        Require(list.Today(today)[0].Items.SequenceEqual([first, second, third]) && list.FinishedBefore(today).Count == 0);
+        Require(list.Today(today.AddDays(1))[0].Items.SequenceEqual([second, third]) && list.FinishedBefore(today.AddDays(1)).Single() == first);
         Require(list.Open.Count == 3);
         list.MoveGroup(study, 1);
         list.MoveGroup(study, 1);

@@ -33,14 +33,14 @@ public readonly record struct Box(double X, double Y, double W, double H)
 }
 
 /// <summary>Names are persisted with the layout. Add new widgets at the end.</summary>
-public enum Piece { Clock, Weather, Calendar, Reminders, Shelf, Garden, Monitor, Terminal, Focus }
+public enum Piece { Clock, Weather, Calendar, Reminders, Shelf, Garden, Monitor, Terminal, Focus, Today }
 
 public static class Pieces
 {
     public static readonly Piece[] All = Enum.GetValues<Piece>();
 
     private static readonly string[] Labels =
-        ["시계", "날씨", "달력", "할 일", "폴더", "GitHub 잔디", "시스템 모니터", "터미널", "포모도로"];
+        ["시계", "날씨", "달력", "할 일", "폴더", "GitHub 잔디", "시스템 모니터", "터미널", "포모도로", "오늘 할 일"];
 
     public static string Label(this Piece p) => Labels[(int)p];
 
@@ -52,6 +52,7 @@ public static class Pieces
         Piece.Weather => new(122, 62),
         Piece.Calendar => new(146, 60),
         Piece.Reminders => new(146, 121),
+        Piece.Today => new(160, 121),
         Piece.Garden => new(218, 98),
         Piece.Monitor => new(146, 98),
         _ => new(155, 66),

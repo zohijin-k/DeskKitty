@@ -137,7 +137,8 @@ internal sealed class CalendarTile() : Tile("달력")
     }
 }
 
-internal sealed class TodoTile() : Tile("할 일")
+/// <summary>The general to-do list, or today's list with categories and check boxes.</summary>
+internal sealed class TodoTile(bool daily = false) : Tile(daily ? "오늘 할 일" : "할 일")
 {
     public static readonly int[] Colors = [0xffbfab, 0x9be1ff, 0xb3edd6, 0xffdf92, 0xd9c2ff];
     public TodoList List = new();
@@ -176,11 +177,34 @@ internal sealed class TodoTile() : Tile("할 일")
         InvalidateVisual();
     }
 
+    private void Today(DrawingContext g, double w, double h)
+    {
+        spots.Clear();
+        overflow = 0;
+        var day = DateTime.Today;
+        var items = List.Today(day).SelectMany(s => s.Items).ToList();
+        var title = g.Label("오늘 할 일", 16, 18, 14, FontWeights.Bold);
+        var used = items.Count == 0 ? 0
+            : g.Label($"{items.Count(i => i.Done is not null)}/{items.Count}", w - 17, 18, 15, FontWeights.Bold, align: TextAlignment.Right);
+        if (w - 33 - title - used > 82)
+            g.Label($"{day.Month}월 {day.Day}일 {Days[(int)day.DayOfWeek]}", 16 + title + 8, 19, 11, FontWeights.Medium, alpha: 0.7);
+        g.Pill(new(15, 33, w - 30, 0.8), 0.4, Paint.Brush(Paint.White, 0.25));
+        if (items.Count > 0 || List.Grouped)
+        {
+            Sections(g, w, h);
+            return;
+        }
+        var center = 33 + (h - 33) / 2;
+        g.Mark(true, TodoList.Palette[0].Color, w / 2, center - 12, 28);
+        g.Label("오늘 할 일 적기", w / 2, center + 17, 13, FontWeights.Medium, align: TextAlignment.Center);
+    }
+
     private void Sections(DrawingContext g, double w, double h)
     {
         var sections = List.Today(DateTime.Today);
         var view = new Rect(0, Top, w, h - Top - Bottom);
-        var total = sections.Sum(s => HeadRow + s.Items.Count * ItemRow) + 4 * (sections.Count - 1);
+        var head = List.Grouped ? HeadRow : 0;
+        var total = sections.Sum(s => head + s.Items.Count * ItemRow) + 4 * (sections.Count - 1);
         overflow = Math.Max(0, total - view.Height);
         scroll = Math.Clamp(scroll, 0, overflow);
         g.PushClip(new RectangleGeometry(view));
@@ -192,7 +216,22 @@ internal sealed class TodoTile() : Tile("할 일")
         var y = Top - scroll;
         foreach (var (group, items) in sections)
         {
-            var tint = group?.Color ?? Loose;
+            var tint = group?.Color ?? (List.Grouped ? Loose : TodoList.Palette[0].Color);
+            double mid;
+            if (List.Grouped) Heading(group, tint);
+            foreach (var item in items)
+            {
+                mid = y + ItemRow / 2;
+                var done = item.Done is not null;
+                g.Mark(done, tint, 23, mid, 15);
+                Spot(item, new(10, y, 27, ItemRow));
+                g.Label(item.Title, 37, mid, 12, FontWeights.Medium, alpha: done ? 0.55 : 1, max: Math.Max(20, w - 37 - 15));
+                y += ItemRow;
+            }
+            y += 4;
+        }
+        void Heading(TodoGroup? group, int tint)
+        {
             var name = Paint.Text(group?.Name ?? "분류 없음", 11.5, FontWeights.Bold, Paint.Brush(tint));
             name.MaxTextWidth = Math.Max(20, w - 24 - 42);
             name.MaxLineCount = 1;
@@ -209,23 +248,6 @@ internal sealed class TodoTile() : Tile("할 일")
                 Spot(group, new(x - 12, mid - 12, 25, 24));
             }
             y += HeadRow;
-            foreach (var item in items)
-            {
-                mid = y + ItemRow / 2;
-                var done = item.Done is not null;
-                g.Mark(done, tint, 23, mid, 15);
-                Spot(item, new(10, y, 27, ItemRow));
-                // Only a date other than today is worth the space.
-                var used = 0.0;
-                if (!done && item.Due is { } due && due.Date != DateTime.Today)
-                {
-                    var late = due.Date < DateTime.Today;
-                    used = 6 + g.Label(TodoList.DueText(due, DateTime.Today), w - 15, mid, 10.5, FontWeights.Medium, late ? 0xffa7a0 : Paint.White, late ? 1 : 0.7, TextAlignment.Right);
-                }
-                g.Label(item.Title, 37, mid, 12, FontWeights.Medium, alpha: done ? 0.55 : 1, max: Math.Max(20, w - 37 - 15 - used));
-                y += ItemRow;
-            }
-            y += 4;
         }
         g.Pop();
         if (overflow <= 0) return;
@@ -238,8 +260,11 @@ internal sealed class TodoTile() : Tile("할 일")
         g.Card(Bounds);
         double w = ActualWidth, h = ActualHeight;
         var open = List.Open;
-        spots.Clear();
-        overflow = 0;
+        if (daily)
+        {
+            Today(g, w, h);
+            return;
+        }
         if (h < 118)
         {
             var mid = h / 2;
@@ -248,11 +273,10 @@ internal sealed class TodoTile() : Tile("할 일")
             if (Mode > 0) g.Label(open.Count == 0 ? "모두 완료" : $"{open.Count}개 남음", 56, mid + 11, 11, FontWeights.Medium, alpha: 0.84);
             return;
         }
-        var grouped = List.Grouped && Mode > 1;
-        g.Label(grouped ? "오늘 할 일" : "할 일", 16, 18, 14, FontWeights.Bold);
+        g.Label("할 일", 16, 18, 14, FontWeights.Bold);
         g.Pill(new(15, 33, w - 30, 0.8), 0.4, Paint.Brush(Paint.White, 0.25));
         var center = 33 + (h - 33) / 2;
-        if (Mode == 0 || (!grouped && open.Count == 0 && List.Items.Count == 0))
+        if (Mode == 0 || (open.Count == 0 && List.Items.Count == 0))
         {
             g.Draw(Icon.List, w - 25, 18, 17, false);
             g.Draw(Icon.List, w / 2, center - 12, 27, false);
@@ -260,11 +284,6 @@ internal sealed class TodoTile() : Tile("할 일")
             return;
         }
         g.Label(open.Count > 999 ? "999+" : $"{open.Count}", w - 17, 18, open.Count > 99 ? 15 : 21, FontWeights.Bold, align: TextAlignment.Right);
-        if (grouped)
-        {
-            Sections(g, w, h);
-            return;
-        }
         var limit = TodoList.Limit(Mode, h);
         if (open.Count == 0 || limit == 0)
         {

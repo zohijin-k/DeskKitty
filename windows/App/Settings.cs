@@ -70,6 +70,7 @@ internal sealed class Settings
     public bool Weather { get; set; } = true;
     public bool Calendar { get; set; } = true;
     public bool Todo { get; set; } = true;
+    public bool Today { get; set; }
     /// <summary>The first preview had one switch for these three. Read once, never written again.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? Cards { get; set; }
@@ -124,6 +125,7 @@ internal sealed class Settings
         Piece.Weather => Weather,
         Piece.Calendar => Calendar,
         Piece.Reminders => Todo,
+        Piece.Today => Today,
         Piece.Garden => Garden,
         Piece.Monitor => Monitor,
         Piece.Terminal => Terminal,

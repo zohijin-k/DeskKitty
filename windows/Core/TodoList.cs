@@ -36,7 +36,7 @@ public sealed class TodoList
     private List<TodoGroup> groups = [];
     public List<TodoItem> Items { get; set; } = [];
 
-    /// <summary>Categories are optional. Lists saved by older versions have none.</summary>
+    /// <summary>Categories of today's list. The general to-do list has none.</summary>
     public List<TodoGroup> Groups { get => groups; set => groups = value ?? []; }
 
     public bool Grouped => groups.Count > 0;
@@ -49,13 +49,13 @@ public sealed class TodoList
     public List<TodoItem> Finished => [.. Items.Where(i => i.Done is not null).OrderByDescending(i => i.Done)];
 
     /// <summary>
-    /// Today's list by category. Finished items keep their place until the day ends, and
+    /// Today's list by category, in the order of adding. Finished items keep their place until the day ends, and
     /// unfinished ones stay for the next day.
     /// </summary>
     public List<TodoSection> Today(DateTime today)
     {
         List<TodoItem> In(TodoGroup? group) =>
-            [.. Items.Where(i => GroupOf(i) == group && !(i.Done < today.Date)).OrderBy(i => i.Due ?? DateTime.MaxValue).ThenBy(i => i.Created)];
+            [.. Items.Where(i => GroupOf(i) == group && !(i.Done < today.Date))];
         List<TodoSection> sections = [.. groups.Select(g => new TodoSection(g, In(g)))];
         var loose = In(null);
         if (loose.Count > 0) sections.Add(new(null, loose));
