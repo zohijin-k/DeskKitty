@@ -33,9 +33,16 @@ enum CatMark {
             m11: k, m12: 0, m21: 0, m22: -k, tX: center.x - size / 2, tY: center.y + size / 2)
         let shape = face.copy() as! NSBezierPath
         shape.transform(using: place)
-        (done ? color(tint) : color(0xffffff, 0.26)).setFill()
+        (done ? color(tint) : color(0x131424, 0.28)).setFill()
         shape.fill()
-        guard done else { return }
+        guard done else {
+            // An open box needs a clear outline to stand out on any wallpaper.
+            shape.lineWidth = 2.2 * k
+            shape.lineJoinStyle = .round
+            color(0xffffff, 0.95).setStroke()
+            shape.stroke()
+            return
+        }
         let check = tick.copy() as! NSBezierPath
         check.transform(using: place)
         check.lineWidth = 2.6 * k
@@ -261,7 +268,7 @@ final class TodoCard: NSView {
             if let item = line.item {
                 let done = item.done != nil
                 CatMark.draw(
-                    done, Self.tint(line.group, in: list), at: NSPoint(x: tile.minX + 23, y: y), size: 15)
+                    done, Self.tint(line.group, in: list), at: NSPoint(x: tile.minX + 23, y: y), size: 17)
                 let title = NSAttributedString(
                     string: item.title,
                     attributes: [
