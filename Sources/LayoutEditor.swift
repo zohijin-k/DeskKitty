@@ -132,16 +132,21 @@ final class LayoutEditor: NSObject {
     }
     func window(_ key: Piece) -> NSWindow {
         switch key {
-        case .terminal: return app.console.panel
+        case .terminal, .terminal2, .terminal3, .terminal4: return app.terminal(key).panel
         case .focus: return app.focus.panel
+        case .today: return app.todo.panel
         case .clock: return app.timeWidget
         case .shelf: return app.shelf.panel
         case .garden, .monitor: return app.insights.row.windows[key.rawValue - 5]
         default: return app.compact.windows[key.rawValue - 1]
         }
     }
+    /// Do not create the windows of closed terminals just to ask.
+    func shown(_ key: Piece) -> Bool {
+        key.isTerminal ? TerminalWindows.open.contains(key) : window(key).isVisible
+    }
     func frame(_ key: Piece) -> R {
-        if key == .terminal { return app.console.compactFrame }
+        if key.isTerminal { return app.terminal(key).compactFrame }
         let box = window(key).frame
         return key.isCard ? box.insetBy(dx: 8, dy: 4) : box
     }
@@ -163,8 +168,9 @@ final class LayoutEditor: NSObject {
         let panel = window(key)
         let box = key.isCard ? r.insetBy(dx: -8, dy: -4) : r
         switch key {
-        case .terminal: app.console.place(box)
+        case .terminal, .terminal2, .terminal3, .terminal4: app.terminal(key).place(box)
         case .focus: app.focus.resize(box.size)
+        case .today: app.todo.resize(box.size)
         case .clock:
             if box.size != panel.frame.size {
                 panel.setContentSize(box.size)
@@ -175,18 +181,18 @@ final class LayoutEditor: NSObject {
         case .shelf: app.shelf.fit(box.size, logical: shelfBase)
         default: app.compact.resize(key.rawValue - 1, box.size)
         }
-        if key != .terminal { panel.setFrameOrigin(box.origin) }
+        if !key.isTerminal { panel.setFrameOrigin(box.origin) }
         covers[key]?.setFrame(r.insetBy(dx: -7, dy: -7), display: true)
         covers[key]?.contentView?.needsDisplay = true
     }
     func placeInsights(_ layout: Geometry) {
         let keys: [Piece] = [.garden, .monitor]
+        let later: [Piece] = keys + Piece.terminals + [.focus, .today]
         let cal = frame(.calendar)
         let sky = frame(.weather)
         let region = areaFor(P(x: cal.midX, y: cal.midY)).insetBy(dx: 8, dy: 8)
         var occupied = Piece.allCases.filter {
-            window($0).isVisible
-                && ((!keys.contains($0) && $0 != .terminal && $0 != .focus) || layout[$0] != nil)
+            shown($0) && (!later.contains($0) || layout[$0] != nil)
         }.map(frame)
         for key in keys where layout[key] == nil {
             let base = key == .garden ? cal : sky
@@ -209,7 +215,7 @@ final class LayoutEditor: NSObject {
                     ?? bounded(key, start, within: region)
             }
             put(key, target)
-            if window(key).isVisible { occupied.append(target) }
+            if shown(key) { occupied.append(target) }
         }
         if layout[.terminal] == nil {
             let x = cal.minX
@@ -230,24 +236,49 @@ final class LayoutEditor: NSObject {
             put(.terminal, bounded(.terminal, R(x: x, y: top - 148, width: 285, height: 148), within: region))
         }
     }
-    /// Runs last, so adding this widget never moves an existing one.
-    private func placeFocus(_ layout: Geometry) {
-        guard layout[.focus] == nil else { return }
-        let sky = frame(.weather)
-        let region = areaFor(P(x: sky.midX, y: sky.midY))
-        let size = FocusView.reference
-        let start = R(x: sky.minX, y: sky.minY - 16 - size.height, width: size.width, height: size.height)
-        let occupied = Piece.allCases.filter {
-            $0 != .focus && ($0 == .terminal ? prefs.bool(forKey: "terminalOn") : window($0).isVisible)
-        }.map(frame)
-        let small = R(
-            x: start.minX, y: sky.minY - 16 - Piece.focus.minimum.height,
-            width: Piece.focus.minimum.width, height: Piece.focus.minimum.height)
-        put(
-            .focus,
-            DisplayLayout.vacant(start, within: region, occupied: occupied)
-                ?? DisplayLayout.vacant(small, within: region, occupied: occupied)
-                ?? bounded(.focus, start, within: region))
+    /// The terminal that is being opened and the one it was opened from.
+    var newTerminal: (key: Piece, source: Piece)?
+
+    /// Save the current spot of a widget that was placed automatically.
+    func pin(_ key: Piece) {
+        guard !active, saved[key] == nil else { return }
+        saved[key] = frame(key)
+        persist()
+    }
+
+    /// Runs last and in this order, so adding one of these never moves an existing widget.
+    private func placeExtras(_ layout: Geometry) {
+        let extra = TerminalWindows.open.filter { $0 != .terminal }
+        var waiting = ([.focus, .today] + extra).filter { layout[$0] == nil }
+        func place(_ key: Piece, below peer: Piece, _ sizes: [NSSize]) {
+            guard waiting.contains(key) else { return }
+            let near = frame(peer)
+            let region = areaFor(P(x: near.midX, y: near.midY))
+            let occupied = Piece.allCases.filter { !waiting.contains($0) && shown($0) }.map(frame)
+            let choices = sizes.map { size in
+                R(x: near.minX, y: near.minY - 16 - size.height, width: size.width, height: size.height)
+            }
+            let free = choices.lazy.compactMap {
+                DisplayLayout.vacant($0, within: region, occupied: occupied)
+            }.first
+            // On a full screen a new terminal lies partly over the one it came from.
+            let last = key.isTerminal ? near.offsetBy(dx: 28, dy: -28) : choices[0]
+            put(key, free ?? bounded(key, last, within: region))
+            waiting.removeAll { $0 == key }
+        }
+        place(.focus, below: .weather, [FocusView.reference, Piece.focus.minimum])
+        place(
+            .today, below: shown(.focus) ? .focus : .weather,
+            [
+                NSSize(width: 240, height: 240), NSSize(width: 216, height: 178),
+                NSSize(width: 184, height: 124), Piece.today.minimum,
+            ])
+        for key in extra {
+            let source = newTerminal?.key == key ? newTerminal!.source : .terminal
+            place(
+                key, below: source,
+                [frame(source).size, NSSize(width: 320, height: 154), Piece.terminal.minimum])
+        }
     }
     func restore() {
         let regions = NSScreen.screens.map { $0.visibleFrame }
@@ -265,17 +296,15 @@ final class LayoutEditor: NSObject {
             }
             return DisplayLayout.region(for: r, screens: regions)
         }
-        for (key, r) in layout {
+        for (key, r) in layout where !key.isTerminal || shown(key) {
             guard let region = regionFor(key, r) else { continue }
             put(key, bounded(key, r, within: region))
         }
         placeInsights(layout)
-        placeFocus(layout)
+        placeExtras(layout)
         // Leave intentional overlaps alone. Displaced widgets get a temporary
         // position, so plugging a monitor back in restores the user's arrangement.
-        let visible = Piece.allCases.filter {
-            $0 == .terminal ? prefs.bool(forKey: "terminalOn") : window($0).isVisible
-        }
+        let visible = Piece.allCases.filter(shown)
         let displaced = visible.filter { key in
             let r = layout[key] ?? frame(key)
             let box = key.isCard ? r.insetBy(dx: -8, dy: -4) : r
@@ -384,7 +413,7 @@ final class LayoutEditor: NSObject {
             return next
         }
         let local = frames.filter { piece, box in
-            piece == key || (window(piece).isVisible && region.contains(P(x: box.midX, y: box.midY)))
+            piece == key || (shown(piece) && region.contains(P(x: box.midX, y: box.midY)))
         }
         var base = memory.resting(key, in: local)
         if !region.contains(start) || !base.values.allSatisfy({ region.contains($0) }) { base = local }
@@ -423,7 +452,7 @@ final class LayoutEditor: NSObject {
         let region = areaFor(P(x: start.midX, y: start.midY))
         var memory = history
         var frames = saved
-        for item in Piece.allCases where window(item).isVisible && frames[item] == nil {
+        for item in Piece.allCases where shown(item) && frames[item] == nil {
             frames[item] = frame(item)
         }
         saved = resolve(
@@ -490,13 +519,13 @@ final class LayoutEditor: NSObject {
     /// Only Save commits the preview to the active display profile.
     func begin() {
         guard !active else { return }
-        app.console.collapse()
+        for console in app.consoles.values { console.collapse() }
         app.dock.hide()
         active = true
         dirty = false
         staged = saved
         draftHistory = history
-        for key in Piece.allCases where window(key).isVisible {
+        for key in Piece.allCases where shown(key) {
             let panel = window(key)
             staged[key] = frame(key)
             savedLevel[key] = panel.level
@@ -596,7 +625,7 @@ final class LayoutEditor: NSObject {
         app.arrange()
         app.shelf.place()
         placeInsights([:])
-        placeFocus([:])
+        placeExtras([:])
         for (key, cover) in covers {
             cover.setFrame(frame(key).insetBy(dx: -7, dy: -7), display: true)
         }
@@ -634,7 +663,7 @@ final class LayoutEditor: NSObject {
 #if DESKKITTY_TESTS
     extension LayoutEditor {
         private func checkSmartGesture() {
-            guard testing, area.width >= 1300, area.height >= 790 else { return }
+            guard testing, area.width >= 1460, area.height >= 790 else { return }
             let initial = saved
             let y = area.maxY - 24
             let x = area.minX + 32
@@ -654,6 +683,11 @@ final class LayoutEditor: NSObject {
                 saved[key] = R(x: col, y: top - size.height, width: size.width, height: size.height)
                 top -= size.height + 16
             }
+            // Beside the column, because all six do not fit under each other.
+            let small = Piece.today.minimum
+            saved[.today] = R(
+                x: right.maxX - 24 - small.width, y: right.maxY - 24 - small.height, width: small.width,
+                height: small.height)
             persist()
             app.apply()
             let original = saved
@@ -668,7 +702,7 @@ final class LayoutEditor: NSObject {
             for key in [Piece.calendar, .weather, .reminders] {
                 precondition(frame(key) == first[key]!.offsetBy(dx: 0, dy: -100))
             }
-            for key in [Piece.monitor, .garden, .terminal, .shelf, .focus] {
+            for key in [Piece.monitor, .garden, .terminal, .shelf, .focus, .today] {
                 precondition(staged[key] == original[key])
             }
             preview(original, root: .clock, animate: true)
@@ -729,15 +763,15 @@ final class LayoutEditor: NSObject {
                 }
             }
             func boxes() -> Geometry {
-                Dictionary(uniqueKeysWithValues: Piece.allCases.map { ($0, frame($0)) })
+                Dictionary(uniqueKeysWithValues: Piece.allCases.filter(shown).map { ($0, frame($0)) })
             }
             SmartLayout.check()
             checkSmartGesture()
             let initial = boxes()
             setSmart(false)
             begin()
-            require(active && covers.count == Piece.allCases.count && bar?.isVisible == true)
-            for key in Piece.allCases {
+            require(active && covers.count == Piece.allCases.filter(shown).count && bar?.isVisible == true)
+            for key in Piece.allCases where shown(key) {
                 guard let handle = covers[key]?.contentView as? HandleView else { exit(46) }
                 require(
                     handle.grip(handle.dots[1]) == 1
@@ -748,7 +782,9 @@ final class LayoutEditor: NSObject {
                 require(frame(key).minX == old.minX + 27)
                 drag(key, frame(key), 1, P(x: 45, y: -21))
                 require(frame(key).width > old.width && frame(key).height > old.height)
-                for other in Piece.allCases where other != key { require(before[other] == frame(other)) }
+                for other in Piece.allCases where other != key && shown(other) {
+                    require(before[other] == frame(other))
+                }
                 let resized = frame(key)
                 drag(key, resized, nil, P(x: -4000, y: 3500))
                 require(area.contains(window(key).frame))

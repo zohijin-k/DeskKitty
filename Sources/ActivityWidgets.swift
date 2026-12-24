@@ -116,7 +116,7 @@ final class Insights {
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 18)
         req.httpShouldHandleCookies = false
         req.setValue("en-US", forHTTPHeaderField: "Accept-Language")
-        req.setValue("DeskKitty/1.5", forHTTPHeaderField: "User-Agent")
+        req.setValue("DeskKitty/1.6", forHTTPHeaderField: "User-Agent")
         let session = URLSession(configuration: .ephemeral)
         Task { @MainActor [weak self] in
             let result = try? await session.data(for: req)

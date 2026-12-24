@@ -154,6 +154,7 @@ extension WidgetExamples {
             NSGraphicsContext.current!.cgContext.draw(contents, in: console)
         }
         try card("focus", "포모도로", sky) { focus(in: center(312, 99)) }
+        try card("todo", "To do list", dusk) { todo(in: center(240, 198)) }
         let dock = SideDock()
         try card("dock", "보조 Dock", sea) {
             clock(R(x: 101, y: 48, width: 232, height: 120))
@@ -190,8 +191,21 @@ extension WidgetExamples {
         }
     }
 
+    private static func todo(in rect: R) {
+        let view = TodoCard()
+        view.frame.size = rect.insetBy(dx: -8, dy: -4).size
+        view.day = Calendar(identifier: .gregorian).date(
+            from: DateComponents(year: 2025, month: 4, day: 16, hour: 12))!
+        view.list = sampleTodo()
+        view.list.removeGroup(view.list.groups[2].id)
+        let ctx = NSGraphicsContext.current!.cgContext
+        ctx.translateBy(x: rect.minX - 8, y: rect.minY - 4)
+        glass(view.tile, radius: 17)
+        view.draw(view.bounds)
+    }
+
     private static func contactSheet(_ cards: [(String, String)]) throws {
-        precondition(cards.count == 10)
+        precondition(cards.count == 11)
         let size = NSSize(width: 1152, height: 1120)
         let images = try cards.map { name, title in
             let data = try Data(contentsOf: URL(fileURLWithPath: "widgets/" + name + ".jpg"))
@@ -202,8 +216,8 @@ extension WidgetExamples {
             color(0x121923).setFill()
             R(origin: .zero, size: size).fill()
             for (i, card) in images.enumerated() {
-                // The side Dock sits alone under the nine widgets.
-                let x = CGFloat(24 + (i == 9 ? 1 : i % 3) * 372)
+                // Two pictures are centered under the first nine.
+                let x = 24 + (i < 9 ? CGFloat(i % 3) : CGFloat(i) - 8.5) * 372
                 let y = CGFloat(880 - (i / 3) * 274)
                 let rect = R(x: x, y: y, width: 360, height: 216)
                 ctx.saveGState()

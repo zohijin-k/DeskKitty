@@ -4,7 +4,7 @@ extension DeskApp {
     func checkQuickMenu() {
         guard testing, let menu = status.menu else { return }
         precondition(menu.items.count == 5 && menu.items[1].isSeparatorItem)
-        precondition(menu.items[0].title == "DeskKitty  ·  위젯 9개")
+        precondition(menu.items[0].title == "DeskKitty  ·  위젯 10개")
         precondition(menu.items[0].view?.frame.size == NSSize(width: 254, height: 44))
         precondition(menu.items.suffix(3).map(\.title) == ["위젯 자유 편집…", "위젯 관리", "더 보기"])
         precondition(menu.items.suffix(3).allSatisfy { $0.image != nil })
@@ -30,18 +30,21 @@ extension DeskApp {
         func flip(_ title: String) {
             (status.menu!.items[3].submenu!.item(withTitle: title) as! Choice).performChoice()
         }
+        let pieces = Piece.allCases.filter(editor.shown)
         for (i, title) in ["날씨", "달력", "미리 알림"].enumerated() {
-            let before = Piece.allCases.map { editor.frame($0) }
+            let before = pieces.map { editor.frame($0) }
             flip(title)
             for j in 0..<3 { precondition(compact.windows[j].isVisible == (i != j)) }
-            precondition(status.menu!.items[0].title.hasSuffix("8개") && cardsOn)
+            precondition(status.menu!.items[0].title.hasSuffix("9개") && cardsOn)
             precondition(status.menu!.items[3].submenu!.item(withTitle: title)?.state == .off)
-            precondition(Piece.allCases.map { editor.frame($0) } == before)
+            precondition(pieces.map { editor.frame($0) } == before)
             flip(title)
-            precondition(compact.windows[i].isVisible && Piece.allCases.map { editor.frame($0) } == before)
+            precondition(
+                compact.windows[i].isVisible
+                    && pieces.map { editor.frame($0) } == before)
         }
         for title in ["날씨", "달력", "미리 알림"] { flip(title) }
-        precondition(!cardsOn && status.menu!.items[0].title.hasSuffix("6개"))
+        precondition(!cardsOn && status.menu!.items[0].title.hasSuffix("7개"))
         for title in ["날씨", "달력", "미리 알림"] { flip(title) }
         precondition(cardDefaults(nil).values.allSatisfy { $0 as? Bool == true })
         precondition(cardDefaults(true).values.allSatisfy { $0 as? Bool == true })
@@ -50,12 +53,12 @@ extension DeskApp {
         print("PASS separate weather, calendar and reminders switches, stable neighbours and old setting")
         let toggle = status.menu!.items[3].submenu!.item(withTitle: "시스템 모니터") as! Choice
         toggle.performChoice()
-        precondition(status.menu!.items[0].title.hasSuffix("8개"))
-        (status.menu!.items[3].submenu!.item(withTitle: "시스템 모니터") as! Choice).performChoice()
         precondition(status.menu!.items[0].title.hasSuffix("9개"))
+        (status.menu!.items[3].submenu!.item(withTitle: "시스템 모니터") as! Choice).performChoice()
+        precondition(status.menu!.items[0].title.hasSuffix("10개"))
         (status.menu!.items[2] as! Choice).performChoice()
         precondition(editor.active && status.menu!.items[0].title.contains("편집 중"))
-        precondition(status.menu!.items[4].submenu!.numberOfItems == 11)
+        precondition(status.menu!.items[4].submenu!.numberOfItems == 12)
         (status.menu!.items[3] as! Choice).performChoice()
         precondition(!editor.active && status.menu!.numberOfItems == 5)
         print("PASS compact menu, header, toggles, edit/cancel, submenus and quit shortcut")
