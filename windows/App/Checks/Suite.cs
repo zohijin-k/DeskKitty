@@ -696,7 +696,7 @@ internal static class Suite
         Tap(kitty.Today, kitty.Today.Spot(item)!.Value);
         Wait(0.3);
         Check(item.Done?.Date == DateTime.Today && kitty.Today.Spot(item) is not null, "checked on the widget and still shown");
-        Check(File.ReadAllText(Store.At("today.json")).Contains("학교 공부") && !File.ReadAllText(Store.At("todo.json")).Contains("학교 공부"), "saved apart from the general list");
+        Check(File.ReadAllText(Store.At("today.json")).Contains("학교 공부") && !(File.Exists(Store.At("todo.json")) && File.ReadAllText(Store.At("todo.json")).Contains("학교 공부")), "saved apart from the general list");
         Tap(kitty.Today, kitty.Today.Spot(item)!.Value);
         Check(item.Done is null, "unchecked again");
         Tap(kitty.Today, kitty.Today.Spot(study)!.Value);
