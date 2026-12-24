@@ -134,6 +134,7 @@ final class LayoutEditor: NSObject {
         switch key {
         case .terminal: return app.console.panel
         case .focus: return app.focus.panel
+        case .today: return app.todo.panel
         case .clock: return app.timeWidget
         case .shelf: return app.shelf.panel
         case .garden, .monitor: return app.insights.row.windows[key.rawValue - 5]
@@ -165,6 +166,7 @@ final class LayoutEditor: NSObject {
         switch key {
         case .terminal: app.console.place(box)
         case .focus: app.focus.resize(box.size)
+        case .today: app.todo.resize(box.size)
         case .clock:
             if box.size != panel.frame.size {
                 panel.setContentSize(box.size)
@@ -181,12 +183,12 @@ final class LayoutEditor: NSObject {
     }
     func placeInsights(_ layout: Geometry) {
         let keys: [Piece] = [.garden, .monitor]
+        let later: [Piece] = keys + [.terminal, .focus, .today]
         let cal = frame(.calendar)
         let sky = frame(.weather)
         let region = areaFor(P(x: cal.midX, y: cal.midY)).insetBy(dx: 8, dy: 8)
         var occupied = Piece.allCases.filter {
-            window($0).isVisible
-                && ((!keys.contains($0) && $0 != .terminal && $0 != .focus) || layout[$0] != nil)
+            window($0).isVisible && (!later.contains($0) || layout[$0] != nil)
         }.map(frame)
         for key in keys where layout[key] == nil {
             let base = key == .garden ? cal : sky
@@ -230,24 +232,35 @@ final class LayoutEditor: NSObject {
             put(.terminal, bounded(.terminal, R(x: x, y: top - 148, width: 285, height: 148), within: region))
         }
     }
-    /// Runs last, so adding this widget never moves an existing one.
-    private func placeFocus(_ layout: Geometry) {
-        guard layout[.focus] == nil else { return }
-        let sky = frame(.weather)
-        let region = areaFor(P(x: sky.midX, y: sky.midY))
-        let size = FocusView.reference
-        let start = R(x: sky.minX, y: sky.minY - 16 - size.height, width: size.width, height: size.height)
-        let occupied = Piece.allCases.filter {
-            $0 != .focus && ($0 == .terminal ? prefs.bool(forKey: "terminalOn") : window($0).isVisible)
-        }.map(frame)
-        let small = R(
-            x: start.minX, y: sky.minY - 16 - Piece.focus.minimum.height,
-            width: Piece.focus.minimum.width, height: Piece.focus.minimum.height)
-        put(
-            .focus,
-            DisplayLayout.vacant(start, within: region, occupied: occupied)
-                ?? DisplayLayout.vacant(small, within: region, occupied: occupied)
-                ?? bounded(.focus, start, within: region))
+    /// Runs last and in this order, so adding one of these never moves an existing widget.
+    private func placeExtras(_ layout: Geometry) {
+        var waiting: [Piece] = [.focus, .today].filter { layout[$0] == nil }
+        func place(_ key: Piece, below peer: Piece, _ sizes: [NSSize]) {
+            guard waiting.contains(key) else { return }
+            let sky = frame(.weather)
+            let region = areaFor(P(x: sky.midX, y: sky.midY))
+            let occupied = Piece.allCases.filter {
+                !waiting.contains($0)
+                    && ($0 == .terminal ? prefs.bool(forKey: "terminalOn") : window($0).isVisible)
+            }.map(frame)
+            let choices = sizes.map { size in
+                R(
+                    x: sky.minX, y: frame(peer).minY - 16 - size.height, width: size.width,
+                    height: size.height)
+            }
+            let free = choices.lazy.compactMap {
+                DisplayLayout.vacant($0, within: region, occupied: occupied)
+            }.first
+            put(key, free ?? bounded(key, choices[0], within: region))
+            waiting.removeAll { $0 == key }
+        }
+        place(.focus, below: .weather, [FocusView.reference, Piece.focus.minimum])
+        place(
+            .today, below: window(.focus).isVisible ? .focus : .weather,
+            [
+                NSSize(width: 240, height: 240), NSSize(width: 216, height: 178),
+                NSSize(width: 184, height: 124), Piece.today.minimum,
+            ])
     }
     func restore() {
         let regions = NSScreen.screens.map { $0.visibleFrame }
@@ -270,7 +283,7 @@ final class LayoutEditor: NSObject {
             put(key, bounded(key, r, within: region))
         }
         placeInsights(layout)
-        placeFocus(layout)
+        placeExtras(layout)
         // Leave intentional overlaps alone. Displaced widgets get a temporary
         // position, so plugging a monitor back in restores the user's arrangement.
         let visible = Piece.allCases.filter {
@@ -596,7 +609,7 @@ final class LayoutEditor: NSObject {
         app.arrange()
         app.shelf.place()
         placeInsights([:])
-        placeFocus([:])
+        placeExtras([:])
         for (key, cover) in covers {
             cover.setFrame(frame(key).insetBy(dx: -7, dy: -7), display: true)
         }
@@ -634,7 +647,7 @@ final class LayoutEditor: NSObject {
 #if DESKKITTY_TESTS
     extension LayoutEditor {
         private func checkSmartGesture() {
-            guard testing, area.width >= 1300, area.height >= 790 else { return }
+            guard testing, area.width >= 1460, area.height >= 790 else { return }
             let initial = saved
             let y = area.maxY - 24
             let x = area.minX + 32
@@ -654,6 +667,11 @@ final class LayoutEditor: NSObject {
                 saved[key] = R(x: col, y: top - size.height, width: size.width, height: size.height)
                 top -= size.height + 16
             }
+            // Beside the column, because all six do not fit under each other.
+            let small = Piece.today.minimum
+            saved[.today] = R(
+                x: right.maxX - 24 - small.width, y: right.maxY - 24 - small.height, width: small.width,
+                height: small.height)
             persist()
             app.apply()
             let original = saved
@@ -668,7 +686,7 @@ final class LayoutEditor: NSObject {
             for key in [Piece.calendar, .weather, .reminders] {
                 precondition(frame(key) == first[key]!.offsetBy(dx: 0, dy: -100))
             }
-            for key in [Piece.monitor, .garden, .terminal, .shelf, .focus] {
+            for key in [Piece.monitor, .garden, .terminal, .shelf, .focus, .today] {
                 precondition(staged[key] == original[key])
             }
             preview(original, root: .clock, animate: true)

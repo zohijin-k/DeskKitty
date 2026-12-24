@@ -109,7 +109,8 @@ extension DeskApp {
             ("플립 시계", "clock"), ("날씨", cardKeys[0]), ("달력", cardKeys[1]),
             ("미리 알림", cardKeys[2]),
             ("GitHub 잔디", "gardenOn"), ("시스템 모니터", "monitorOn"),
-            ("터미널", "terminalOn"), ("포모도로", "focusOn"), ("폴더 보관함", "shelf"),
+            ("터미널", "terminalOn"), ("포모도로", "focusOn"), ("To do list", "todayOn"),
+            ("폴더 보관함", "shelf"),
             ("왼쪽 보조 Dock", "dock"),
         ] {
             menu.command(name, checked: prefs.bool(forKey: key)) { [weak self] in
@@ -158,7 +159,11 @@ extension DeskApp {
             if enabled && !testing { FocusChime.rest.play() }
             self?.rebuild()
         }
-
+        if prefs.bool(forKey: "todayOn") {
+            menu.command("To do list 분류 추가…", symbol: "cat") { [weak self] in
+                DispatchQueue.main.async { self?.todo.addGroup() }
+            }
+        }
     }
 
     private func configureLayout(_ menu: NSMenu) {

@@ -175,50 +175,8 @@ final class FocusView: NSView {
     }
 }
 
-final class FocusWidget {
-    let view = FocusView()
-    let panel: NSPanel
-    private let glass = NSVisualEffectView()
-
-    init() {
-        panel = NSPanel(
-            contentRect: view.bounds, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
-            defer: false)
-        panel.title = "포모도로"
-        panel.isReleasedWhenClosed = false
-        panel.hidesOnDeactivate = false
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = true
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
-        glass.material = .hudWindow
-        glass.appearance = NSAppearance(named: .darkAqua)
-        glass.state = .active
-        glass.blendingMode = .behindWindow
-        glass.alphaValue = 0.57
-        panel.contentView!.addSubview(glass)
-        panel.contentView!.addSubview(view)
-        resize(view.frame.size, force: true)
-    }
-
-    func resize(_ size: NSSize, force: Bool = false) {
-        guard force || view.frame.size != size else { return }
-        panel.setContentSize(size)
-        view.frame = NSRect(origin: .zero, size: size)
-        glass.frame = view.frame
-        glass.maskImage = NSImage(size: size, flipped: false) { r in
-            pill(r.insetBy(dx: 8, dy: 4), 17, .black)
-            return true
-        }
-        view.needsLayout = true
-        view.needsDisplay = true
-        panel.invalidateShadow()
-    }
-
-    func show(_ visible: Bool) {
-        if visible { panel.orderFrontRegardless() } else { panel.orderOut(nil) }
-    }
+final class FocusWidget: GlassWidget<FocusView> {
+    init() { super.init(FocusView(), title: "포모도로") }
 }
 
 #if DESKKITTY_TESTS

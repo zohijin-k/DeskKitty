@@ -100,3 +100,4 @@ if let path = CommandLine.arguments.dropFirst().first {
     precondition(counts == result.days.count)
 }
 FocusSession.check()
+try testTodoList()

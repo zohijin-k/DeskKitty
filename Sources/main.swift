@@ -9,6 +9,7 @@ final class DeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     lazy var timeWidget = ClockPanel(clock, "clock")
     lazy var console = DeskConsole()
     lazy var focus = FocusWidget()
+    lazy var todo = TodoWidget()
     lazy var editor = LayoutEditor(self)
     lazy var dock = SideDock()
     lazy var compact = CompactRow()
@@ -20,6 +21,7 @@ final class DeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationWillTerminate(_ note: Notification) {
         console.stop()
+        todo.finish()
         if !testing { shelf.syncIcons([]) }
     }
 
@@ -29,6 +31,7 @@ final class DeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             "glass": 50, "size": 125, "cornerGrid": true, "gridSize": 115, "shelfAtDock": true,
             "shelfBottomLeft": true, "shelf": true, "shelfBelow": true,
             "hideOriginals": false, "reminderDisplay": 0, "focusOn": true, FocusChime.key: true,
+            "todayOn": testing,
         ])
         prefs.register(defaults: cardDefaults(prefs.object(forKey: "showCards")))
         configureEditMenu()
@@ -68,6 +71,7 @@ final class DeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func refresh() {
         compact.refreshDate()
+        todo.refreshDay()
         if !editor.active { shelf.rescan() }
         if !testing { reminderFeed.refresh() }
         if timeWidget.isVisible { clock.update(timeWidget.occlusionState.contains(.visible)) }
@@ -131,6 +135,7 @@ final class DeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if prefs.bool(forKey: key) { panel.orderFrontRegardless() } else { panel.orderOut(nil) }
         }
         focus.show(prefs.bool(forKey: "focusOn"))
+        todo.show(prefs.bool(forKey: "todayOn"))
         editor.restore()
         console.show(prefs.bool(forKey: "terminalOn"))
         if !testing { reminderFeed.refresh(true) }
