@@ -81,13 +81,16 @@ struct TodoList: Codable, Equatable {
         return groups.contains { $0.name == text && $0.id != id } ? "같은 이름의 분류가 있습니다." : nil
     }
 
-    /// The least used color comes first.
-    @discardableResult
-    mutating func addGroup(_ name: String) -> UUID? {
-        guard problem(with: name) == nil else { return nil }
+    /// The first of the least used colors.
+    var nextColor: Int {
         let uses = Self.palette.map { entry in groups.filter { $0.color == entry.1 }.count }
-        let color = Self.palette[uses.firstIndex(of: uses.min()!)!].1
-        let group = TodoGroup(name: Self.clean(name, limit: Self.nameLength), color: color)
+        return Self.palette[uses.firstIndex(of: uses.min()!)!].1
+    }
+
+    @discardableResult
+    mutating func addGroup(_ name: String, color: Int? = nil) -> UUID? {
+        guard problem(with: name) == nil else { return nil }
+        let group = TodoGroup(name: Self.clean(name, limit: Self.nameLength), color: color ?? nextColor)
         groups.append(group)
         return group.id
     }

@@ -106,6 +106,42 @@ extension TodoWidget {
         require(store.list.groups.isEmpty && store.list.items.count == 1 && window.target == nil)
         print("PASS edited titles, cancel, category color and deletion")
 
+        // The category sheet: blank and repeated names, a chosen color, cancel and renaming.
+        func ask() -> TodoGroupSheet { window.panel.attachedSheet as! TodoGroupSheet }
+        func type(_ text: String) {
+            ask().field.stringValue = text
+            ask().controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+        }
+        store.change { $0 = sampleTodo() }
+        window.newGroup()
+        window.newGroup()
+        require(ask().tint == 0xc9b3ff && ask().firstResponder is NSTextView)
+        ask().finish()
+        type("  수영 ")
+        ask().finish()
+        require(window.panel.attachedSheet != nil && store.list.groups.count == 3)
+        render("todo-group-repeated.png", ask())
+        type("장보기")
+        ask().pick(0xffdf92)
+        (ask().firstResponder as! NSTextView).setSelectedRange(NSRange(location: 3, length: 0))
+        render("todo-group.png", ask())
+        ask().finish()
+        require(window.panel.attachedSheet == nil && store.list.groups.last!.name == "장보기")
+        require(store.list.groups.last!.color == 0xffdf92 && window.target == store.list.groups.last!.id)
+        window.newGroup()
+        type("취소할 분류")
+        ask().performClose(nil)
+        require(window.panel.attachedSheet == nil && window.panel.isVisible && store.list.groups.count == 4)
+        (window.groupMenu(store.list.groups[2]).item(withTitle: "이름과 색 바꾸기…") as! Choice).performChoice()
+        require(ask().field.stringValue == "수영" && ask().tint == 0x9bcbff)
+        type(String(repeating: "가", count: 25))
+        require(ask().field.stringValue.count == TodoList.nameLength)
+        type("달리기")
+        ask().pick(0xa9ecdd)
+        ask().finish()
+        require(store.list.groups[2].name == "달리기" && store.list.groups[2].color == 0xa9ecdd)
+        print("PASS category sheet, colors, repeated names, cancel and renaming")
+
         // Shortcuts, also with the characters a Korean layout reports.
         window.input.stringValue = "붙여 넣을 글"
         window.panel.makeFirstResponder(window.input)
@@ -165,8 +201,8 @@ extension TodoWidget {
         print("PASS to-do shortcuts, scrolling, long titles, history, midnight and sizes")
     }
 
-    private func render(_ name: String) {
-        let page = window.panel.contentView!.subviews.first { !($0 is NSVisualEffectView) }!
+    private func render(_ name: String, _ shown: NSWindow? = nil) {
+        let page = (shown ?? window.panel).contentView!.subviews.first { !($0 is NSVisualEffectView) }!
         let rep = NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: Int(page.bounds.width) * 2,
             pixelsHigh: Int(page.bounds.height) * 2, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,

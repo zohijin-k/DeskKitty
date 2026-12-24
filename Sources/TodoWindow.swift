@@ -1,14 +1,16 @@
 import Cocoa
 
-private final class SoftButton: NSButton {
+final class SoftButton: NSButton {
     enum Face {
         case text(String, NSColor)
         case symbol(String, CGFloat)
         case mark(Bool, Int)
+        case swatch(Int, Bool)
     }
     var face = Face.text("", .white) { didSet { needsDisplay = true } }
     var fill: CGFloat = 0
-    var tint = 0xffffff
+    var tint = 0xffffff { didSet { needsDisplay = true } }
+    var radius: CGFloat = 9
     var handler: () -> Void = {}
     private var hovering = false { didSet { needsDisplay = true } }
 
@@ -18,6 +20,7 @@ private final class SoftButton: NSButton {
         self.handler = handler
         super.init(frame: .zero)
         title = ""
+        font = Self.font
         isBordered = false
         toolTip = name
         setAccessibilityLabel(name)
@@ -44,18 +47,21 @@ private final class SoftButton: NSButton {
     override func mouseEntered(with event: NSEvent) { hovering = true }
     override func mouseExited(with event: NSEvent) { hovering = false }
     override var focusRingMaskBounds: NSRect { bounds }
-    override func drawFocusRingMask() { pill(bounds, min(9, bounds.height / 2), .black) }
+    override func drawFocusRingMask() { pill(bounds, min(radius, bounds.height / 2), .black) }
 
     override func draw(_ rect: NSRect) {
-        let alpha = fill + (isHighlighted ? 0.18 : (hovering ? 0.1 : 0))
-        if alpha > 0 { pill(bounds, min(9, bounds.height / 2), color(tint, alpha)) }
+        if !isEnabled { NSGraphicsContext.current!.cgContext.setAlpha(0.4) }
+        let shape = min(radius, bounds.height / 2)
+        let alpha = min(1, fill + (isHighlighted ? 0.18 : (hovering ? 0.1 : 0)))
+        if alpha > 0 { pill(bounds, shape, color(tint, alpha)) }
+        if fill > 0.5, isHighlighted { pill(bounds, shape, color(0x131424, 0.2)) }
         switch face {
         case .text(let value, let ink):
             let style = NSMutableParagraphStyle()
             style.alignment = .center
             style.lineBreakMode = .byTruncatingTail
             let text = NSAttributedString(
-                string: value, attributes: [.font: Self.font, .foregroundColor: ink, .paragraphStyle: style])
+                string: value, attributes: [.font: font!, .foregroundColor: ink, .paragraphStyle: style])
             let height = ceil(text.size().height)
             text.draw(
                 in: NSRect(x: 8, y: bounds.midY - height / 2, width: bounds.width - 16, height: height))
@@ -72,6 +78,10 @@ private final class SoftButton: NSButton {
                     width: icon.size.width, height: icon.size.height))
         case .mark(let done, let tint):
             CatMark.draw(done, tint, at: NSPoint(x: bounds.midX, y: bounds.midY), size: 18)
+        case .swatch(let tint, let chosen):
+            CatMark.draw(
+                true, tint, at: NSPoint(x: bounds.midX, y: bounds.midY), size: chosen ? 38 : 28, check: chosen
+            )
         }
     }
 }
@@ -80,11 +90,11 @@ final class TitleField: NSTextField {
     var item = UUID()
 }
 
-private final class FlippedView: NSView {
+final class FlippedView: NSView {
     override var isFlipped: Bool { true }
 }
 
-private final class TodoPanel: NSPanel {
+class TodoPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
     /// The app has no visible menu bar, so the usual shortcuts are handled here.
@@ -318,35 +328,24 @@ final class TodoWindow: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         pop(menu, under: category)
     }
 
-    private func askName(_ title: String, _ value: String, for id: UUID?) -> String? {
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = "예: 학교 공부, 운동, 장보기"
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 265, height: 26))
-        field.stringValue = value
-        field.setAccessibilityLabel("분류 이름")
-        alert.accessoryView = field
-        alert.window.initialFirstResponder = field
-        alert.addButton(withTitle: "저장")
-        alert.addButton(withTitle: "취소")
-        while alert.runModal() == .alertFirstButtonReturn {
-            guard let problem = store.list.problem(with: field.stringValue, for: id) else {
-                return field.stringValue
-            }
-            alert.informativeText = problem
-        }
-        return nil
+    private func ask(_ group: TodoGroup?, _ done: @escaping (String, Int) -> Void) {
+        commit()
+        guard panel.attachedSheet == nil else { return }
+        let sheet = TodoGroupSheet(
+            title: group == nil ? "새 분류" : "분류 바꾸기", action: group == nil ? "추가" : "저장",
+            name: group?.name ?? "", tint: group?.color ?? store.list.nextColor,
+            problem: { [store] in store.list.problem(with: $0, for: group?.id) }, done: done)
+        panel.beginSheet(sheet)
+        sheet.makeFirstResponder(sheet.field)
     }
 
     func newGroup() {
-        commit()
-        if let name = askName("분류 추가", "", for: nil) { addGroup(name) }
-        panel.makeKeyAndOrderFront(nil)
+        ask(nil) { [weak self] name, tint in self?.addGroup(name, tint) }
     }
 
-    func addGroup(_ name: String) {
+    func addGroup(_ name: String, _ tint: Int? = nil) {
         var added: UUID?
-        change { added = $0.addGroup(name) }
+        change { added = $0.addGroup(name, color: tint) }
         if let added { aim(added) }
     }
 
@@ -358,10 +357,15 @@ final class TodoWindow: NSObject, NSTextFieldDelegate, NSWindowDelegate {
             row.isEnabled = enabled
             menu.addItem(row)
         }
-        item("이름 바꾸기…") { [weak self] in
-            guard let self, let name = askName("분류 이름 바꾸기", group.name, for: group.id) else { return }
-            change { $0.editGroup(group.id) { $0.name = TodoList.clean(name, limit: TodoList.nameLength) } }
-            panel.makeKeyAndOrderFront(nil)
+        item("이름과 색 바꾸기…") { [weak self] in
+            self?.ask(group) { name, tint in
+                self?.change {
+                    $0.editGroup(group.id) {
+                        $0.name = TodoList.clean(name, limit: TodoList.nameLength)
+                        $0.color = tint
+                    }
+                }
+            }
         }
         let colors = NSMenuItem(title: "색", action: nil, keyEquivalent: "")
         colors.submenu = NSMenu()

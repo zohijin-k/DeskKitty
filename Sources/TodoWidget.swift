@@ -27,7 +27,7 @@ enum CatMark {
         return p
     }()
 
-    static func draw(_ done: Bool, _ tint: Int, at center: NSPoint, size: CGFloat) {
+    static func draw(_ done: Bool, _ tint: Int, at center: NSPoint, size: CGFloat, check: Bool = true) {
         let k = size / 24
         let place = AffineTransform(
             m11: k, m12: 0, m21: 0, m22: -k, tX: center.x - size / 2, tY: center.y + size / 2)
@@ -43,13 +43,14 @@ enum CatMark {
             shape.stroke()
             return
         }
-        let check = tick.copy() as! NSBezierPath
-        check.transform(using: place)
-        check.lineWidth = 2.6 * k
-        check.lineCapStyle = .round
-        check.lineJoinStyle = .round
+        guard check else { return }
+        let mark = tick.copy() as! NSBezierPath
+        mark.transform(using: place)
+        mark.lineWidth = 2.6 * k
+        mark.lineCapStyle = .round
+        mark.lineJoinStyle = .round
         color(0x1d2133).setStroke()
-        check.stroke()
+        mark.stroke()
     }
 }
 
