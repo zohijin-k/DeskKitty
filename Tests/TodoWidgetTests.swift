@@ -176,7 +176,8 @@ extension TodoWidget {
         let image = NSImage(size: page.bounds.size, flipped: false) { r in
             color(0x2b3044).setFill()
             r.fill()
-            return rep.draw(in: r)
+            return rep.draw(
+                in: r, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
         }
         let data = NSBitmapImageRep(data: image.tiffRepresentation!)!.representation(
             using: .png, properties: [:])

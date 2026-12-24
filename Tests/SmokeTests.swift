@@ -160,7 +160,7 @@ extension DeskApp {
         precondition(!dock.panel.isVisible)
         let first = status.button!.image
         precondition(first != nil)
-        let panels = Piece.allCases.map { editor.frame($0) }
+        let panels = Piece.allCases.filter(editor.shown).map { editor.frame($0) }
         for key in [Piece.garden, .monitor, .terminal, .focus, .today] {
             let r = editor.frame(key)
             precondition(s.visibleFrame.contains(r) && panels.filter { $0.intersects(r) }.count == 1)
@@ -177,6 +177,7 @@ extension DeskApp {
         try! WidgetExamples.render()
         editor.runChecks()
         console.checkConsole()
+        checkTerminals()
         FocusSession.check()
         focus.view.checkControls()
         todo.check()

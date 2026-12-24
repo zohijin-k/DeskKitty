@@ -40,6 +40,12 @@ final class ConsolePanel: NSPanel {
                 case 40:
                     desk.clear()
                     return
+                case 45:
+                    if !event.isARepeat { desk.addWindow() }
+                    return
+                case 13:
+                    if !event.isARepeat { desk.closeWindow() }
+                    return
                 case 6:
                     if flags.contains(.shift) { field.undoManager?.redo() } else { field.undoManager?.undo() }
                     return
@@ -123,7 +129,10 @@ final class DeskConsole: NSObject, NSTextViewDelegate {
     private let status = NSTextField(labelWithString: "zsh")
     private let hint = NSTextField(labelWithString: "⇧ ↵  줄바꿈      ↵  실행")
     private let zoom = NSButton(), launch = NSButton(), resetPath = NSButton(), erase = NSButton(),
-        run = NSButton()
+        run = NSButton(), plus = NSButton(), cross = NSButton()
+    var add: () -> Void = {}
+    var close: () -> Void = {}
+    private var several = false
     private var job: CommandJob?
     private var startDirectory: URL { Profile.terminalHome }
     private var directory = FileManager.default.homeDirectoryForCurrentUser
@@ -138,11 +147,11 @@ final class DeskConsole: NSObject, NSTextViewDelegate {
     var busy: Bool { job != nil }
     private var arranging = false
 
-    override init() {
+    init(_ name: String = "터미널") {
         super.init()
         if canStart { directory = startDirectory }
         panel.ownerView = self
-        panel.title = "터미널"
+        panel.title = name
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
         panel.isOpaque = false
@@ -215,6 +224,7 @@ final class DeskConsole: NSObject, NSTextViewDelegate {
         for (button, action) in [
             (zoom, #selector(toggle)), (launch, #selector(openTerminal)),
             (resetPath, #selector(resetDirectory)), (erase, #selector(clear)), (run, #selector(submit)),
+            (plus, #selector(addWindow)), (cross, #selector(closeWindow)),
         ] {
             button.isBordered = false
             button.imagePosition = .imageOnly
@@ -227,7 +237,20 @@ final class DeskConsole: NSObject, NSTextViewDelegate {
         configure(launch, "terminal", "현재 폴더에서 macOS 터미널 열기")
         configure(resetPath, "arrow.clockwise", "시작 경로로 돌아가기")
         configure(erase, "eraser", "출력 지우기  ⌘K")
+        configure(cross, "xmark", "이 터미널 닫기  ⌘W")
+        setPeers(several: false, full: false)
         update()
+        arrange()
+    }
+
+    @objc func addWindow() { add() }
+    @objc func closeWindow() { close() }
+
+    /// A single window has no close button. The menu hides the whole widget.
+    func setPeers(several: Bool, full: Bool) {
+        self.several = several
+        plus.isEnabled = !full
+        configure(plus, "plus", full ? "터미널은 4개까지 열 수 있습니다" : "새 터미널  ⌘N")
         arrange()
     }
 
@@ -355,10 +378,13 @@ final class DeskConsole: NSObject, NSTextViewDelegate {
             }
         }
         launch.frame = R(x: 10, y: h - 33, width: 27, height: 26)
-        title.frame = R(x: 41, y: h - 29, width: w - 142, height: 17)
-        resetPath.frame = R(x: w - 93, y: h - 33, width: 26, height: 26)
-        erase.frame = R(x: w - 65, y: h - 33, width: 26, height: 26)
-        zoom.frame = R(x: w - 37, y: h - 33, width: 26, height: 26)
+        cross.isHidden = !several
+        var x = w - 37
+        for button in [cross, zoom, erase, resetPath, plus] where button !== cross || several {
+            button.frame = R(x: x, y: h - 33, width: 26, height: 26)
+            x -= 28
+        }
+        title.frame = R(x: 41, y: h - 29, width: x + 20 - 41, height: 17)
         status.frame = R(x: 28, y: 10, width: w - 169, height: 16)
         hint.frame = R(x: w - 146, y: 10, width: 130, height: 16)
         let width = max(100, w - 75)
@@ -473,6 +499,18 @@ final class DeskConsole: NSObject, NSTextViewDelegate {
             rep.size = size
             view.cacheDisplay(in: view.bounds, to: rep)
             return rep.cgImage!
+        }
+
+        var folder: URL { directory }
+        func picture() -> Data {
+            base.layoutSubtreeIfNeeded()
+            let rep = base.bitmapImageRepForCachingDisplay(in: base.bounds)!
+            base.cacheDisplay(in: base.bounds, to: rep)
+            return rep.representation(using: .png, properties: [:])!
+        }
+        func run(_ command: String) {
+            input.string = command
+            execute()
         }
 
         func checkConsole() {

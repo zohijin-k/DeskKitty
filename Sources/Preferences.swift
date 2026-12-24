@@ -128,7 +128,8 @@ extension DeskApp {
         menu.addItem(
             Choice("터미널 시작 폴더를 홈으로", false) { [weak self] in
                 prefs.removeObject(forKey: "terminalHome")
-                self?.console.useStartDirectory()
+                guard let self else { return }
+                for console in self.consoles.values { console.useStartDirectory() }
             })
         menu.addItem(.separator())
         menu.addItem(
@@ -171,7 +172,7 @@ extension DeskApp {
                 self.reloadDock()
             } else {
                 prefs.set(url.path, forKey: "terminalHome")
-                self.console.useStartDirectory()
+                for console in self.consoles.values { console.useStartDirectory() }
             }
         }
     }

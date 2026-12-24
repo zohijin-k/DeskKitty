@@ -65,7 +65,7 @@ extension DeskApp {
     func rebuild() {
         let menu = NSMenu(title: "DeskKitty")
         menu.autoenablesItems = false
-        let visible = Piece.allCases.filter { editor.window($0).isVisible }
+        let visible = Piece.allCases.filter(editor.shown)
         let editingLayout = editor.active
         let detail = editingLayout ? "배치 편집 중" : (visible.isEmpty ? "위젯 꺼짐" : "위젯 \(visible.count)개")
         let title = "DeskKitty  ·  " + detail
@@ -159,6 +159,9 @@ extension DeskApp {
             if enabled && !testing { FocusChime.rest.play() }
             self?.rebuild()
         }
+        menu.command("새 터미널 창", symbol: "terminal") { [weak self] in
+            DispatchQueue.main.async { self?.addTerminal() }
+        }.isEnabled = !TerminalWindows.full || !prefs.bool(forKey: "terminalOn")
         if prefs.bool(forKey: "todayOn") {
             menu.command("To do list 분류 추가…", symbol: "cat") { [weak self] in
                 DispatchQueue.main.async { self?.todo.addGroup() }

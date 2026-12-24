@@ -197,6 +197,7 @@ extension WidgetExamples {
         view.day = Calendar(identifier: .gregorian).date(
             from: DateComponents(year: 2025, month: 4, day: 16, hour: 12))!
         view.list = sampleTodo()
+        view.list.removeGroup(view.list.groups[2].id)
         let ctx = NSGraphicsContext.current!.cgContext
         ctx.translateBy(x: rect.minX - 8, y: rect.minY - 4)
         glass(view.tile, radius: 17)
