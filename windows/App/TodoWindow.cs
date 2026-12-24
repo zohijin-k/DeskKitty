@@ -26,7 +26,7 @@ internal sealed class TodoWindow : WidgetWindow
     private readonly TextBox input = new() { FontSize = 14, MaxLength = 300 };
     private readonly Button due = new() { FontSize = 12, Padding = new(10, 0, 10, 0), Margin = new(6, 0, 0, 0) };
     private readonly Button where = new() { FontSize = 12, MaxWidth = 120, Padding = new(10, 0, 10, 0), Margin = new(0, 0, 6, 0), FontWeight = FontWeights.SemiBold };
-    private DateTime? nextDue;
+    private Dates? nextDue;
     private TodoGroup? target;
     private bool showDone;
 
@@ -51,7 +51,7 @@ internal sealed class TodoWindow : WidgetWindow
         var entry = new DockPanel { Margin = new(0, 0, 0, 10) };
         var add = new Button { Content = "추가", Margin = new(6, 0, 0, 0), Background = Paint.Brush(0x78d5ff, 0.32) };
         add.Click += (_, _) => Add();
-        due.Click += (_, _) => PickDue(nextDue, d => { nextDue = d; ShowDue(); input.Focus(); });
+        due.Click += (_, _) => PickDue(nextDue, d => { nextDue = d; ShowDue(); Resume(); });
         where.Click += (_, _) => Menus.Open(
             [.. Choices(target, g => Aim(g)), Menus.Line(), Menus.Item("분류 추가…", NewGroup)]);
         DockPanel.SetDock(add, Dock.Right);
@@ -94,11 +94,24 @@ internal sealed class TodoWindow : WidgetWindow
         input.Focus();
     }
 
-    private void ShowDue() => due.Content = nextDue is { } d ? TodoList.DueText(d, DateTime.Today) : "날짜";
+    private void ShowDue()
+    {
+        due.Content = nextDue?.Text(DateTime.Today) ?? "날짜";
+        AutomationProperties.SetName(due, "새 일정 날짜" + (nextDue is null ? "" : " " + due.Content));
+    }
+
+    /// <summary>Return to typing after a menu or a dialog.</summary>
+    private void Resume()
+    {
+        Native.SetForegroundWindow(Handle);
+        Activate();
+        input.Focus();
+    }
 
     public void Add(string? text = null)
     {
-        if (list.Add(text ?? input.Text, nextDue, target) is null) return;
+        if (list.Add(text ?? input.Text, null, target) is not { } item) return;
+        item.When = nextDue;
         input.Clear();
         nextDue = null;
         ShowDue();
@@ -127,9 +140,7 @@ internal sealed class TodoWindow : WidgetWindow
     {
         target = group;
         ShowTarget();
-        Native.SetForegroundWindow(Handle);
-        Activate();
-        input.Focus();
+        Resume();
     }
 
     private void ShowTarget()
@@ -187,20 +198,20 @@ internal sealed class TodoWindow : WidgetWindow
         return row;
     }
 
-    private static MenuItem[] DueItems(DateTime? current, Action<DateTime?> pick)
+    private MenuItem[] DueItems(Dates? current, Action<Dates?> pick)
     {
         var today = DateTime.Today;
-        MenuItem Choice(string name, DateTime? d) => Menus.Item(name, () => pick(d), current == d);
-        var days = Enumerable.Range(3, 12).Select(i => today.AddDays(i));
+        MenuItem Choice(string name, int? days) => Menus.Item(name, () => pick(Day(days)), current == Day(days));
+        Dates? Day(int? days) => days is { } n ? new(today.AddDays(n)) : null;
         return
         [
-            Choice("날짜 없음", null), Choice("오늘", today), Choice("내일", today.AddDays(1)), Choice("모레", today.AddDays(2)),
-            Menus.Group("다른 날", days.Select(d => (object)Choice($"{d.Month}월 {d.Day}일 {"일월화수목금토"[(int)d.DayOfWeek]}요일", d))),
-            Choice("4주 뒤", today.AddDays(28)),
+            Choice("날짜 없음", null), Choice("오늘", 0), Choice("내일", 1), Choice("모레", 2),
+            Menus.Item("달력에서 고르기…", () => { if (DaySheet.Ask(this, current) is { } dates) pick(dates); },
+                current is not null && (current.Count > 1 || current.First < today || current.First > today.AddDays(2))),
         ];
     }
 
-    private void PickDue(DateTime? current, Action<DateTime?> pick, params object[] more) => Menus.Open([.. DueItems(current, pick), .. more]);
+    private void PickDue(Dates? current, Action<Dates?> pick, params object[] more) => Menus.Open([.. DueItems(current, pick), .. more]);
 
     private void Fill()
     {
@@ -266,7 +277,7 @@ internal sealed class TodoWindow : WidgetWindow
             row.Children.Add(new TextBlock { Text = item.Title, FontSize = 13.5, Foreground = Paint.Brush(Paint.White, 0.55), TextDecorations = TextDecorations.Strikethrough, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new(daily ? 10 : 6, 0, 0, 0) });
             return row;
         }
-        var late = !daily && item.Due < DateTime.Today;
+        var late = !daily && item.When?.Late(DateTime.Today) == true;
         // Built for each opening, because an item belongs to only one menu.
         List<object> Moves()
         {
@@ -277,7 +288,7 @@ internal sealed class TodoWindow : WidgetWindow
         }
         var options = new Button
         {
-            Content = daily ? "⋯" : item.Due is { } d ? TodoList.DueText(d, DateTime.Today) : "날짜", FontSize = daily ? 15 : 11.5,
+            Content = daily ? "⋯" : item.When?.Text(DateTime.Today) ?? "날짜", FontSize = daily ? 15 : 11.5,
             MinHeight = 26, Padding = new(7, 0, 7, 0), Background = Brushes.Transparent, ToolTip = daily ? "옮기기" : "날짜와 옮기기",
             Foreground = late ? Paint.Brush(0xffa7a0) : Paint.Brush(Paint.White, item.Due is null && !daily ? 0.4 : 0.8),
         };
@@ -286,7 +297,7 @@ internal sealed class TodoWindow : WidgetWindow
         {
             var moves = Moves();
             if (daily) Menus.Open(moves);
-            else PickDue(item.Due, next => { item.Due = next; Commit(); }, moves.Count == 0 ? [] : [Menus.Line(), .. moves]);
+            else PickDue(item.When, next => { item.When = next; Commit(); }, moves.Count == 0 ? [] : [Menus.Line(), .. moves]);
         };
         DockPanel.SetDock(options, Dock.Right);
         if (!daily || Moves().Count > 0) row.Children.Add(options);
