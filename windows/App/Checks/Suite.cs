@@ -938,6 +938,14 @@ internal static class Suite
             try { steps(s); }
             finally { if (s.IsVisible) Push(s.Cancel); }
         });
+        void Touch(DaySheet s, Button button)
+        {
+            var spot = Pixel(button, button.ActualWidth / 2, button.ActualHeight / 2);
+            if (At(spot) == s.Handle) { Click(spot); return; }
+            Say($"  not checked: {ClassOf(At(spot))} covers the calendar");
+            Push(button);
+            Wait(0.2);
+        }
         kitty.OpenTodos();
         Wait(0.5);
         var window = kitty.TodoWindow!;
@@ -953,27 +961,45 @@ internal static class Suite
             Press(s, "다음 달");
             Wait(0.2);
             Check(s.Month == $"{target.Year}년 {target.Month}월", "next month");
-            var day = s.Day(target);
-            var spot = Pixel(day, day.ActualWidth / 2, day.ActualHeight / 2);
-            if (At(spot) == s.Handle) Click(spot);
-            else { Say($"  not checked: {ClassOf(At(spot))} covers the calendar"); Push(day); }
+            Check(!s.Accept.IsEnabled, "nothing is chosen yet");
+            Touch(s, s.Day(target));
+            Check(s.IsVisible && s.Accept.IsEnabled && s.Summary.Contains("15일"), $"one day is chosen: {s.Summary}");
+            Touch(s, s.Accept);
         });
         Choose(window, "새 일정 날짜", calendar);
         Check(System.Windows.Input.Keyboard.FocusedElement is TextBox && window.IsKeyboardFocusWithin, "typing continues after choosing");
         window.Add("치과 예약");
         var item = kitty.Todos.Items[^1];
-        Check(item.Title == "치과 예약" && item.Due == target, $"the new item is due {item.Due}");
+        Check(item.Title == "치과 예약" && item.When == new Dates(target), $"the new item is due {item.When}");
         Check(File.ReadAllText(Store.At("todo.json")).Contains($"{target:yyyy-MM-dd}"), "the date is saved");
-        Screen("18-calendar-added");
 
         Answer(s =>
         {
             Check(s.Month == $"{target.Year}년 {target.Month}월" && s.Day(target).IsKeyboardFocused, "opens at the current date");
-            Screen("18-calendar-chosen");
+            Push(s.Day(target.AddDays(1)));
             Push(s.Cancel);
         });
         Choose(window, "치과 예약 날짜와 옮기기", calendar);
-        Check(item.Due == target, "cancel keeps the date");
+        Check(item.When == new Dates(target), "cancel keeps the date");
+
+        item.Title = "강릉 여행";
+        window.Reload();
+        Answer(s =>
+        {
+            Touch(s, s.Day(target.AddDays(2)));
+            Touch(s, s.Day(target));
+            Check(s.Summary.Contains("마지막 날"), "an earlier day starts again");
+            Screen("18-calendar-chosen");
+            Touch(s, s.Day(target.AddDays(2)));
+            Check(s.IsVisible && s.Summary.EndsWith("3일간"), $"three days: {s.Summary}");
+            Screen("18-calendar-range");
+            Touch(s, s.Accept);
+        });
+        Choose(window, "강릉 여행 날짜와 옮기기", calendar);
+        Check(item.When == new Dates(target, target.AddDays(2)), $"a period: {item.When}");
+        Check(File.ReadAllText(Store.At("todo.json")).Contains($"{target.AddDays(2):yyyy-MM-dd}"), "the last day is saved");
+        Wait(0.4);
+        Screen("18-calendar-added");
 
         var later = target.AddMonths(1).AddDays(8);
         Answer(s =>
@@ -982,17 +1008,17 @@ internal static class Suite
             {
                 foreach (byte key in new byte[] { 0x22, 0x27, 0x28 }) Key(key); // Page Down, Right, Down
                 Check(s.IsVisible && s.Day(later).IsKeyboardFocused, "keys move through the calendar");
-                Key(0x0D);
+                foreach (byte key in new byte[] { 0x0D, 0x27, 0x0D, 0x0D }) Key(key); // Enter, Right, Enter, Enter
             }
             else
             {
                 Press(s, "다음 달");
-                Push(s.Day(later));
+                foreach (var b in new[] { s.Day(later), s.Day(later.AddDays(1)), s.Accept }) Push(b);
             }
         });
-        Choose(window, "치과 예약 날짜와 옮기기", calendar);
-        Check(item.Due == later, $"changed to {item.Due}");
-        Check(shown == 3 && window.IsVisible && window.Content is Decorator { Child.Opacity: 1 }, "the window is back to normal");
+        Choose(window, "강릉 여행 날짜와 옮기기", calendar);
+        Check(item.When == new Dates(later, later.AddDays(1)), $"changed to {item.When}");
+        Check(shown == 4 && window.IsVisible && window.Content is Decorator { Child.Opacity: 1 }, "the window is back to normal");
         OnDay = null;
         kitty.Todos.Items.Remove(item);
         window.Reload();
@@ -1266,6 +1292,7 @@ internal static class Suite
             var stress = new TodoList();
             stress.Add("다음 주까지 준비할 내용과 일정을 아주 길게 정리해서 적어 둔 할 일", DateTime.Today.AddDays(-3));
             stress.Add("짧은 일", DateTime.Today.AddDays(1));
+            stress.Add("겨울 여행 준비", null)!.When = new(new(DateTime.Today.Year, 12, 30), new(DateTime.Today.Year + 1, 1, 2));
             var x = 20.0;
             void Add(FrameworkElement v, double vw, double vh, double y)
             {

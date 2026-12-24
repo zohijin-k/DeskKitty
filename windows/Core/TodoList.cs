@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 
 namespace DeskKitty.Core;
 
@@ -11,9 +12,60 @@ public sealed class TodoItem
     public DateTime Created { get; set; } = DateTime.Now;
     /// <summary>A calendar day without a time.</summary>
     public DateTime? Due { get; set; }
+    /// <summary>The last day when it takes several days.</summary>
+    public DateTime? Until { get; set; }
+
+    [JsonIgnore]
+    public Dates? When
+    {
+        get => Due is { } first ? new(first, Until ?? first) : null;
+        set => (Due, Until) = (value?.First, value is { Count: > 1 } ? value.Last : null);
+    }
+
     public DateTime? Done { get; set; }
     /// <summary>The category. Null, or the ID of a deleted category, means none.</summary>
     public Guid? Group { get; set; }
+}
+
+/// <summary>One day, or several days in a row.</summary>
+public sealed record Dates
+{
+    public DateTime First { get; }
+    public DateTime Last { get; }
+
+    public Dates(DateTime first, DateTime? last = null)
+    {
+        First = first.Date;
+        Last = last?.Date is { } end && end > First ? end : First;
+    }
+
+    public int Count => (Last - First).Days + 1;
+    public bool Contains(DateTime day) => day.Date >= First && day.Date <= Last;
+    public bool Late(DateTime today) => Last < today.Date;
+
+    /// <summary>Short text for lists. Several days show what is left of them once they have started.</summary>
+    public string Text(DateTime today)
+    {
+        if (Count == 1 || Late(today)) return TodoList.DueText(Last, today);
+        if (Contains(today))
+            return (Last - today.Date).Days switch
+            {
+                0 => "오늘까지",
+                1 => "내일까지",
+                _ => Last.Month == today.Month && Last.Year == today.Year ? $"{Last.Day}일까지" : $"{Last.Month}월 {Last.Day}일까지",
+            };
+        var month = First.Month == Last.Month && First.Year == Last.Year;
+        if (First.Year == today.Year)
+            return $"{First.Month}월 {First.Day}" + (month ? $"~{Last.Day}일" : $"일~{Last.Month}월 {Last.Day}일");
+        return $"{First.Year}. {First.Month}. {First.Day}.~" + (month ? "" : First.Year == Last.Year ? $"{Last.Month}. " : $"{Last.Year}. {Last.Month}. ") + $"{Last.Day}.";
+    }
+
+    /// <summary>Text with the days of the week, such as "1월 15일 (금) ~ 1월 17일 (일)".</summary>
+    public string Full()
+    {
+        static string Day(DateTime d) => $"{d.Month}월 {d.Day}일 ({"일월화수목금토"[(int)d.DayOfWeek]})";
+        return Count == 1 ? Day(First) : $"{Day(First)} ~ {Day(Last)}";
+    }
 }
 
 public sealed class TodoGroup

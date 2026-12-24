@@ -10,26 +10,31 @@ using DeskKitty.Core;
 
 namespace DeskKitty;
 
-/// <summary>A month calendar on top of the to-do window. Choosing a day closes it.</summary>
+/// <summary>A month calendar on top of the to-do window. One click chooses a day, and a second one on a later day makes it a period.</summary>
 internal sealed class DaySheet : WidgetWindow
 {
-    private const double Wide = 340, Tall = 400;
+    private const double Wide = 340, Tall = 432;
     private const string Names = "일월화수목금토";
-    private readonly DateTime? current;
     private readonly TextBlock month = new() { FontSize = 17, FontWeight = FontWeights.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock summary = new() { FontSize = 12.5, FontWeight = FontWeights.Medium, Height = 32, Padding = new(0, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, Foreground = Paint.Brush(Paint.White, 0.85) };
+    private Dates? chosen;
+    /// <summary>The first day was just chosen, so a later day ends the period.</summary>
+    private bool open;
+    private bool accepted;
     /// <summary>The day with the keyboard focus. Its month is the one on screen.</summary>
     private DateTime cursor;
 
     public Button[] Days { get; }
     public Button Cancel { get; }
-    public DateTime? Picked { get; private set; }
+    public Button Accept { get; }
     public string Month => month.Text;
+    public string Summary => summary.Text;
 
-    private DaySheet(DateTime? current) : base("날짜 고르기", null, Level.Top, true)
+    private DaySheet(Dates? current) : base("날짜 고르기", null, Level.Top, true)
     {
         Transient = true;
-        this.current = current?.Date;
-        cursor = this.current ?? DateTime.Today;
+        chosen = current;
+        cursor = current?.First ?? DateTime.Today;
 
         AutomationProperties.SetLiveSetting(month, AutomationLiveSetting.Polite);
         var back = new IconButton(DeskKitty.Icon.Left, "이전 달", () => Move(cursor.AddMonths(-1))) { Width = 40, Height = 32, HorizontalAlignment = HorizontalAlignment.Left };
@@ -45,16 +50,22 @@ internal sealed class DaySheet : WidgetWindow
         Days = [.. Enumerable.Range(0, TodoList.MonthDays).Select(_ => new Button { Padding = new(0), Margin = new(1), FontSize = 14 })];
         foreach (var day in Days)
         {
-            day.Click += (_, _) => { Picked = (DateTime)day.Tag; Close(); };
+            day.Click += (_, _) => Choose((DateTime)day.Tag);
             grid.Children.Add(day);
         }
 
         Cancel = GroupSheet.Large("취소");
         Cancel.Background = Paint.Brush(Paint.White, 0.12);
-        Cancel.Margin = new(0, 16, 0, 0);
         Cancel.Click += (_, _) => Close();
+        Accept = GroupSheet.Large("완료");
+        Accept.Background = Paint.Brush(0x78d5ff, 0.92);
+        Accept.Foreground = Paint.Brush(0x1d2133);
+        Accept.Click += (_, _) => Confirm();
+        var row = new Grid { Margin = new(0, 16, 0, 0), ColumnDefinitions = { new(), new() { Width = new(8) }, new() }, Children = { Cancel, Accept } };
+        Grid.SetColumn(Accept, 2);
+        AutomationProperties.SetLiveSetting(summary, AutomationLiveSetting.Polite);
 
-        Content = new Backdrop { Radius = 16, Strength = 0.97, Child = new StackPanel { Margin = new(16), Children = { heading, week, grid, Cancel } } };
+        Content = new Backdrop { Radius = 16, Strength = 0.97, Child = new StackPanel { Margin = new(16), Children = { heading, week, grid, summary, row } } };
         Fill();
         PreviewKeyDown += (_, e) =>
         {
@@ -83,6 +94,23 @@ internal sealed class DaySheet : WidgetWindow
 
     public Button Day(DateTime date) => Days.First(b => (DateTime)b.Tag == date);
 
+    private void Choose(DateTime day)
+    {
+        // The same day again finishes, so a double click or Enter twice is enough for one day.
+        if (open && day == chosen!.First) { Confirm(); return; }
+        open = !open || day < chosen!.First;
+        chosen = open ? new(day) : new(chosen!.First, day);
+        Move(day);
+        if (!open) Accept.Focus(); // Enter finishes the period.
+    }
+
+    private void Confirm()
+    {
+        if (chosen is null) return;
+        accepted = true;
+        Close();
+    }
+
     private void Move(DateTime to)
     {
         cursor = to;
@@ -95,29 +123,33 @@ internal sealed class DaySheet : WidgetWindow
     private void Fill()
     {
         month.Text = $"{cursor.Year}년 {cursor.Month}월";
+        Accept.IsEnabled = chosen is not null;
+        summary.Text = chosen is null ? "날을 누르세요. 기간이면 첫날부터 누르세요."
+            : open ? $"{chosen.Full()} · 기간이면 마지막 날도 누르세요"
+            : chosen.Full() + (chosen.Count > 1 ? $" · {chosen.Count}일간" : "");
         var first = TodoList.MonthStart(cursor);
         for (var i = 0; i < Days.Length; i++)
         {
             var (button, date) = (Days[i], first.AddDays(i));
-            bool chosen = date == current, today = date == DateTime.Today;
+            bool within = chosen?.Contains(date) == true, end = within && (date == chosen!.First || date == chosen.Last), today = date == DateTime.Today;
             button.Tag = date;
             button.Content = $"{date.Day}";
             button.IsTabStop = date == cursor; // Tab reaches the calendar once. The arrow keys move inside it.
-            button.FontWeight = chosen || today ? FontWeights.Bold : FontWeights.Normal;
-            button.Foreground = chosen ? Paint.Brush(0x1d2133) : Paint.Brush(Tint(i % 7), date.Month == cursor.Month ? 1 : 0.38);
-            button.Background = chosen ? Paint.Brush(0x78d5ff, 0.92) : today ? Paint.Brush(Paint.White, 0.18) : Brushes.Transparent;
-            AutomationProperties.SetName(button, $"{date.Year}년 {date.Month}월 {date.Day}일 {Names[i % 7]}요일" + (today ? ", 오늘" : "") + (chosen ? ", 선택됨" : ""));
+            button.FontWeight = end || today ? FontWeights.Bold : FontWeights.Normal;
+            button.Foreground = end ? Paint.Brush(0x1d2133) : Paint.Brush(Tint(i % 7), date.Month == cursor.Month ? 1 : 0.38);
+            button.Background = within ? Paint.Brush(0x78d5ff, end ? 0.92 : 0.3) : today ? Paint.Brush(Paint.White, 0.18) : Brushes.Transparent;
+            AutomationProperties.SetName(button, $"{date.Year}년 {date.Month}월 {date.Day}일 {Names[i % 7]}요일" + (today ? ", 오늘" : "") + (within ? ", 선택됨" : ""));
         }
     }
 
-    /// <summary>Returns the chosen day, or null when it was cancelled.</summary>
-    public static DateTime? Ask(WidgetWindow over, DateTime? current)
+    /// <summary>Returns the chosen days, or null when it was cancelled.</summary>
+    public static Dates? Ask(WidgetWindow over, Dates? current)
     {
         var sheet = new DaySheet(current);
 #if DESKKITTY_TESTS
         Checks.Suite.OnDay?.Invoke(sheet);
 #endif
         sheet.ShowOver(over, Wide, Tall);
-        return sheet.Picked;
+        return sheet.accepted ? sheet.chosen : null;
     }
 }

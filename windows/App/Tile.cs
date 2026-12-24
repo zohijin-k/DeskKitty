@@ -300,8 +300,11 @@ internal sealed class TodoTile(bool daily = false) : Tile(daily ? "To do list" :
         for (var i = 0; i < count; i++)
         {
             var item = open[i];
-            var late = item.Due is { } due && due.Date < DateTime.Today;
-            var suffix = item.Due is { } d ? TodoList.DueText(d, DateTime.Today) : "";
+            var late = item.When?.Late(DateTime.Today) == true;
+            var suffix = item.When?.Text(DateTime.Today) ?? "";
+            // A narrow widget keeps room for the title and shows only the first day.
+            if (item.When is { Count: > 1 } dates && Paint.Text(suffix, 10.5, FontWeights.Medium, Paint.Brush(Paint.White)).Width > w - 124)
+                suffix = dates.Contains(DateTime.Today) || late ? suffix : TodoList.DueText(dates.First, DateTime.Today) + "~";
             var used = suffix.Length == 0 ? 0 : 6 + g.Label(
                 suffix, w - 15, y + 9, 10.5, FontWeights.Medium, late ? 0xffa7a0 : Paint.White, late ? 1 : 0.7, TextAlignment.Right);
             var text = Paint.Text(item.Title, 12, FontWeights.Medium, Paint.Brush(Paint.White));

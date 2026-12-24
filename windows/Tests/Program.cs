@@ -320,6 +320,25 @@ internal static class Program
         Require(list.Open.Count == 2 && list.Finished.Single().Title == "보고서" && list.Open[0].Due == today.AddDays(3));
         Require(TodoList.DueText(today, today) == "오늘" && TodoList.DueText(today.AddDays(-2), today) == "2일 지남");
         Require(TodoList.DueText(new(2027, 1, 3), today) == "2027. 1. 3.");
+        // Several days: what lists show before, during and after them.
+        var trip = new Dates(new(2027, 1, 15), new(2027, 1, 17));
+        string At(int month, int day) => trip.Text(new(2027, month, day));
+        Require(trip.Count == 3 && trip.Text(today) == "2027. 1. 15.~17." && At(1, 2) == "1월 15~17일");
+        Require(At(1, 15) == "17일까지" && At(1, 16) == "내일까지" && At(1, 17) == "오늘까지" && At(1, 19) == "2일 지남");
+        Require(!trip.Late(new(2027, 1, 17)) && trip.Late(new(2027, 1, 18)) && trip.Full() == "1월 15일 (금) ~ 1월 17일 (일)");
+        var newYear = new Dates(new(2026, 12, 30), new(2027, 1, 2));
+        Require(newYear.Text(today) == "12월 30일~1월 2일" && newYear.Text(new(2026, 12, 30)) == "1월 2일까지");
+        Require(new Dates(new(2027, 1, 30), new(2027, 2, 2)).Text(today) == "2027. 1. 30.~2. 2.");
+        Require(new Dates(today.AddHours(9), today.AddDays(-4)) == new Dates(today) && new Dates(today).Text(today) == "오늘");
+        var item = list.Add("여행")!;
+        item.When = trip;
+        list = Copy(list);
+        item = list.Items[^1];
+        Require(item.When == trip && item.Due == trip.First && item.Until == trip.Last && list.Open[1] == item);
+        item.When = new(today);
+        Require(item.Due == today && item.Until is null);
+        item.When = null;
+        Require(item.When is null && item.Due is null && item.Until is null);
         // The calendar starts on a Sunday and holds every day of any month, also in leap years.
         for (var month = new DateTime(2024, 1, 1); month.Year < 2032; month = month.AddMonths(1))
         {
