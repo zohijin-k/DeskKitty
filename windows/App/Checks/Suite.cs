@@ -742,6 +742,7 @@ internal static class Suite
         Answer(s =>
         {
             Check(s.Input.IsKeyboardFocusWithin && !s.Accept.IsEnabled && s.Tint == 0xc9b3ff, "starts empty with an unused color");
+            Check(Math.Abs(s.CaretGap) < 2, $"the caret starts at the hint, {s.CaretGap:0.0}");
             Press(s.Accept);
             Check(s.IsVisible, "an empty name is refused");
             Screen("16-new-category");

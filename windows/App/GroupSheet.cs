@@ -20,12 +20,15 @@ internal sealed class GroupSheet : WidgetWindow
     private readonly Border box = new() { Height = 48, CornerRadius = new(12), BorderThickness = new(1.5), Background = Paint.Brush(0x131424, 0.3), Cursor = Cursors.IBeam };
     private bool accepted;
 
-    public TextBox Input { get; } = new() { FontSize = 15, FontWeight = FontWeights.SemiBold, Background = Brushes.Transparent, Padding = new(12, 0, 12, 0), MaxLength = TodoList.GroupNameLength, VerticalAlignment = VerticalAlignment.Center };
+    /// <summary>The text box template applies its padding twice, so this lines up with the hint.</summary>
+    public TextBox Input { get; } = new() { FontSize = 15, FontWeight = FontWeights.SemiBold, Background = Brushes.Transparent, Padding = new(7, 0, 7, 0), MaxLength = TodoList.GroupNameLength, VerticalAlignment = VerticalAlignment.Center };
     public CatSwatch[] Swatches { get; }
     public Button Accept { get; }
     public Button Cancel { get; }
     public string Warning => warning.Text;
     public int Tint { get; private set; }
+    /// <summary>How far the caret of an empty box is from the start of the hint.</summary>
+    public double CaretGap => Input.TranslatePoint(Input.GetRectFromCharacterIndex(0).TopLeft, hint).X;
 
     /// <param name="problem">Explains why a name cannot be used.</param>
     private GroupSheet(string title, string accept, string name, int tint, Func<string, string?> problem) : base(title, null, Level.Top, true)
