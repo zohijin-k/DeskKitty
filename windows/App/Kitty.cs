@@ -20,6 +20,7 @@ internal sealed partial class Kitty
 #endif
 
     private readonly Dictionary<Piece, WidgetWindow> windows = [];
+    private readonly Dictionary<Piece, TerminalView> terminals = [];
     private readonly DispatcherTimer tick = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer settle = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private readonly SystemLoad load = new();
@@ -41,7 +42,9 @@ internal sealed partial class Kitty
     public MonitorTile Monitor { get; } = new();
     public FocusView Focus { get; } = new();
     public ShelfView Shelf { get; } = new();
-    public TerminalView Terminal { get; }
+    /// <summary>The first terminal always exists. The others exist while they are open.</summary>
+    public TerminalView Terminal => terminals[Piece.Terminal];
+    public IReadOnlyDictionary<Piece, TerminalView> Terminals => terminals;
     public SideDock Dock { get; private set; }
     public Online Online { get; } = new();
     public LayoutEditor Editor => editor;
@@ -53,14 +56,13 @@ internal sealed partial class Kitty
 
     public Kitty()
     {
-        Terminal = new(OpenMenu);
         foreach (var (key, view) in new (Piece, UIElement)[]
         {
             (Piece.Clock, Clock), (Piece.Weather, Weather), (Piece.Calendar, Calendar), (Piece.Reminders, Todo),
             (Piece.Shelf, Shelf), (Piece.Garden, Garden), (Piece.Monitor, Monitor), (Piece.Focus, Focus),
             (Piece.Today, Today),
         }) windows[key] = new(key.Label(), view);
-        windows[Piece.Terminal] = Terminal.Window;
+        CreateTerminal(Piece.Terminal);
         editor = new(this);
         Dock = new();
 
@@ -91,7 +93,7 @@ internal sealed partial class Kitty
 
     public WidgetWindow Window(Piece key) => windows[key];
     public Extent ShelfSize => DefaultLayout.ShelfSize(S.ShelfPlace, Shelf.Entries.Count);
-    public Arrangement Frames => new(windows.Select(p => new KeyValuePair<Piece, Box>(p.Key, p.Key == Piece.Terminal ? Terminal.Compact : p.Value.Frame)));
+    public Arrangement Frames => new(windows.Select(p => new KeyValuePair<Piece, Box>(p.Key, terminals.TryGetValue(p.Key, out var t) ? t.Compact : p.Value.Frame)));
 
     public LayoutOptions Options => new()
     {
@@ -122,7 +124,7 @@ internal sealed partial class Kitty
         if (stopped) return;
         stopped = true;
         tick.Stop();
-        Terminal.Stop();
+        foreach (var terminal in terminals.Values) terminal.Stop();
         journal.Sync([], Shell.Desktop);
         SystemEvents.DisplaySettingsChanged -= DisplaysMoved;
         SystemEvents.UserPreferenceChanged -= PreferenceChanged;
@@ -199,8 +201,8 @@ internal sealed partial class Kitty
     /// <summary>Move one widget. Layout code only knows about boxes.</summary>
     public void Put(Piece key, Box box)
     {
-        if (key == Piece.Terminal) Terminal.Place(box);
-        else windows[key].Place(box);
+        if (terminals.TryGetValue(key, out var terminal)) terminal.Place(box);
+        else if (windows.TryGetValue(key, out var window)) window.Place(box); // A closed terminal has no window.
     }
 
     public void Apply()
@@ -217,8 +219,13 @@ internal sealed partial class Kitty
         Shelf.Horizontal = DefaultLayout.Horizontal(S.ShelfPlace);
         Shelf.InvalidateVisual();
         SyncIcons();
+        foreach (var key in Pieces.Terminals) if (S.Shows(key) && !terminals.ContainsKey(key)) CreateTerminal(key);
         foreach (var (key, box) in editor.Resolve()) Put(key, box);
-        if (!S.Terminal) Terminal.Collapse();
+        foreach (var (key, terminal) in terminals)
+        {
+            if (!S.Shows(key)) terminal.Collapse();
+            terminal.SetPeers(S.TerminalWindows.Count > 1, TerminalsFull);
+        }
         foreach (var (key, window) in windows) window.SetVisible(S.Shows(key));
         Dock.Enable(S.Dock);
         ShowLoad();
@@ -231,6 +238,51 @@ internal sealed partial class Kitty
     {
         edit();
         Settings.Save();
+        Apply();
+    }
+
+    // Terminals
+
+    private static bool TerminalsFull => S.TerminalWindows.Count == Pieces.Terminals.Length;
+
+    private void CreateTerminal(Piece key)
+    {
+        var view = new TerminalView(key.Label(), OpenMenu) { Adding = () => AddTerminal(key), Closing = () => CloseTerminal(key) };
+        terminals[key] = view;
+        windows[key] = view.Window;
+    }
+
+    /// <summary>Every window has its own folder, output and command. Switching the widget off keeps them all.</summary>
+    public void AddTerminal(Piece? beside = null)
+    {
+        if (editor.Active) return;
+        if (!S.Terminal)
+        {
+            Change(() => S.Terminal = true);
+            return;
+        }
+        if (TerminalsFull) return;
+        var key = Pieces.Terminals.First(k => !S.TerminalWindows.Contains(k));
+        var source = beside ?? S.TerminalWindows[0];
+        terminals[source].Collapse();
+        editor.AddTerminal(key, source, () => S.TerminalWindows = [.. S.TerminalWindows, key]);
+        Apply();
+        terminals[key].Focus(true);
+    }
+
+    public void CloseTerminal(Piece key)
+    {
+        bool Can() => !editor.Active && S.TerminalWindows.Count > 1 && S.Shows(key);
+        if (!Can()) return;
+        var view = terminals[key];
+        if (view.Busy && !Sheet.Confirm("실행 중인 명령이 있습니다", "이 터미널을 닫으면 명령을 중지합니다.", "중지하고 닫기", view.Window.Frame)) return;
+        if (!Can()) return;
+        view.Stop();
+        editor.CloseTerminal(key, () => S.TerminalWindows = [.. S.TerminalWindows.Where(k => k != key)]);
+        terminals.Remove(key);
+        windows.Remove(key);
+        view.Window.Discard();
+        if (key == Piece.Terminal) CreateTerminal(key);
         Apply();
     }
 
@@ -371,17 +423,18 @@ internal sealed partial class Kitty
             if (S.FocusSound) Chime.Play(true);
         }, S.FocusSound);
         yield return Menus.Line();
+        yield return Menus.Item("새 터미널 창", () => AddTerminal(), enabled: !S.Terminal || !TerminalsFull);
         yield return Menus.Item("터미널 시작 폴더 선택…", () =>
         {
             var picker = new OpenFolderDialog { Title = "터미널 시작 폴더", InitialDirectory = TerminalView.StartFolder };
             if (picker.ShowDialog() != true) return;
             Change(() => S.TerminalHome = picker.FolderName);
-            Terminal.UseStartFolder();
+            foreach (var terminal in terminals.Values) terminal.UseStartFolder();
         });
         yield return Menus.Item("터미널 시작 폴더를 홈으로", () =>
         {
             Change(() => S.TerminalHome = "");
-            Terminal.UseStartFolder();
+            foreach (var terminal in terminals.Values) terminal.UseStartFolder();
         });
         yield return Menus.Line();
         yield return Menus.Item("보조 Dock 앱 선택…", ChooseApps);

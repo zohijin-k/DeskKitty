@@ -26,7 +26,7 @@ public sealed record LayoutOptions
     public Extent Reminders { get; init; } = CardSizes.Options[2][2];
     public ShelfPlace Shelf { get; init; } = ShelfPlace.BottomRight;
     public int Folders { get; init; }
-    public HashSet<Piece> Visible { get; init; } = [.. Pieces.All];
+    public HashSet<Piece> Visible { get; init; } = [.. Pieces.Kinds];
 }
 
 /// <summary>
@@ -46,6 +46,20 @@ public static class DefaultLayout
         ? new(16 + Math.Max(2, folders) * 118, StripHeight)
         : new(240, 57 + 53 * folders);
 
+    /// <summary>The working area without the column of desktop icons.</summary>
+    public static Box Quiet(Box area) => area with { X = area.X + IconColumn - 24, W = Math.Max(1, area.W - IconColumn + 24) };
+
+    /// <summary>Free space near another terminal, or partly over it when the screen is full.</summary>
+    public static Box NextTerminal(Box near, Box area, IReadOnlyList<Box> occupied, bool icons)
+    {
+        foreach (var region in icons ? new[] { Quiet(area), area } : [area])
+            foreach (var size in new Extent[] { near.Size, new(320, 154), Piece.Terminal.Minimum() })
+                if (DisplayLayout.Vacant(new(near.X, near.Bottom + Gap, size.W, size.H), region, occupied) is { } free) return free;
+        Box Beside(double d) => DisplayLayout.Bounded(Piece.Terminal, near.Offset(d, d), area, new(1, 1), true);
+        var over = Beside(28);
+        return Math.Abs(over.X - near.X) + Math.Abs(over.Y - near.Y) < 28 ? Beside(-28) : over;
+    }
+
     /// <summary>
     /// Fill in every widget that has no saved position. Saved widgets are never moved, and a
     /// newly enabled widget looks for free space around them.
@@ -54,7 +68,7 @@ public static class DefaultLayout
     {
         var result = new Arrangement(saved);
         var occupied = saved.Where(p => o.Visible.Contains(p.Key)).Select(p => p.Value).ToList();
-        var quiet = area with { X = area.X + IconColumn - 24, W = Math.Max(1, area.W - IconColumn + 24) };
+        var quiet = Quiet(area);
         var shelfSize = ShelfSize(o.Shelf, o.Folders);
         var horizontal = Horizontal(o.Shelf);
 
@@ -142,6 +156,13 @@ public static class DefaultLayout
         Put(Piece.Terminal, new Box(week.X, top, 380, 178), new Box(week.X, top, 320, 154), new Box(week.X, top, 285, 148));
         Put(Piece.Focus, new Box(week.X, top, 264, 84), new Box(week.X, top, 200, 64));
         Put(Piece.Today, new Box(week.X, top, 240, 240), new Box(week.X, top, 216, 178), new Box(week.X, top, 184, 124));
+        var last = result[Piece.Terminal];
+        foreach (var key in Pieces.Terminals)
+        {
+            if (!Shown(key)) continue;
+            if (!result.ContainsKey(key)) occupied.Add(result[key] = NextTerminal(last, area, occupied, true));
+            last = result[key];
+        }
         return result;
     }
 

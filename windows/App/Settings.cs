@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -77,6 +78,8 @@ internal sealed class Settings
     public bool Garden { get; set; }
     public bool Monitor { get; set; } = true;
     public bool Terminal { get; set; }
+    /// <summary>The open terminals. They stay open while the widget is switched off.</summary>
+    public List<Piece> TerminalWindows { get; set; } = [Piece.Terminal];
     public bool Focus { get; set; } = true;
     public bool Shelf { get; set; } = true;
     public bool Dock { get; set; } = true;
@@ -110,6 +113,8 @@ internal sealed class Settings
         if (!Core.Garden.ValidLogin(Now.GitHubUser)) Now.GitHubUser = "";
         Now.Folders ??= [];
         Now.Profiles ??= new();
+        Now.TerminalWindows = [.. Pieces.Terminals.Where(k => Now.TerminalWindows?.Contains(k) == true)];
+        if (Now.TerminalWindows.Count == 0) Now.TerminalWindows = [Piece.Terminal];
         Now.ClockPercent = Math.Clamp(Now.ClockPercent, 40, 250);
         Now.Glass = Math.Clamp(Now.Glass, 5, 100);
         Now.TodoMode = Math.Clamp(Now.TodoMode, 0, TodoList.Automatic);
@@ -128,7 +133,7 @@ internal sealed class Settings
         Piece.Today => Today,
         Piece.Garden => Garden,
         Piece.Monitor => Monitor,
-        Piece.Terminal => Terminal,
+        Piece.Terminal or Piece.Terminal2 or Piece.Terminal3 or Piece.Terminal4 => Terminal && TerminalWindows.Contains(piece),
         Piece.Focus => Focus,
         _ => Shelf,
     };

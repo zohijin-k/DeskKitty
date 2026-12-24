@@ -160,17 +160,17 @@ internal static class Program
             ("1920x1080 100%", new(0, 0, 1920, 1032)), ("2560x1440 100%", new(-2560, 0, 2560, 1392)),
             ("1920x1200 150%", new(0, 0, 1280, 752)),
         ];
-        var first = new HashSet<Piece>(Pieces.All);
+        var first = new HashSet<Piece>(Pieces.Kinds);
         first.Remove(Piece.Garden);
         first.Remove(Piece.Terminal);
         foreach (var (name, area) in areas)
             foreach (var corner in new[] { true, false })
                 foreach (var place in Enum.GetValues<ShelfPlace>())
-                    foreach (var visible in new[] { first, [.. Pieces.All] })
+                    foreach (var visible in new[] { first, [.. Pieces.Kinds] })
                     {
                         var options = new LayoutOptions { Corner = corner, Shelf = place, Folders = 3, Visible = visible };
                         var all = DefaultLayout.Fill([], options, area);
-                        Require(all.Count == Pieces.All.Length);
+                        Require(all.Count == Pieces.Kinds.Length);
                         foreach (var key in visible) Require(area.Contains(all[key]));
                         var overlaps =
                             from a in visible from b in visible where a < b && all[a].Intersects(all[b]) select $"{a}/{b}";
@@ -198,6 +198,19 @@ internal static class Program
         var next = DefaultLayout.Fill(saved, new(), screen);
         Require(next[Piece.Clock] == saved[Piece.Clock] && next[Piece.Weather] == saved[Piece.Weather]);
         Require(next.All(a => next.All(b => a.Key == b.Key || !a.Value.Intersects(b.Value))));
+        // Additional terminals never move another widget and stay on the screen.
+        foreach (var (name, area) in areas)
+        {
+            var one = DefaultLayout.Fill([], new(), area);
+            var four = DefaultLayout.Fill([], new() { Visible = [.. Pieces.All] }, area);
+            Require(one.Count == Pieces.Kinds.Length && four.Count == Pieces.All.Length && one.All(p => four[p.Key] == p.Value));
+            var spots = Pieces.Terminals.Select(k => four[k]).ToList();
+            Require(spots.All(area.Contains) && spots.Distinct().Count() == 4, $"{name}: {string.Join(" ", spots)}");
+        }
+        var corner1 = new Box(1920 - 8 - 380, 1032 - 8 - 178, 380, 178);
+        Require(DefaultLayout.NextTerminal(corner1, screen, [screen], false) == corner1.Offset(-28, -28));
+        Require(new[] { "Terminal", "Terminal2", "Terminal3", "Terminal4" }.SequenceEqual(Pieces.Terminals.Select(k => k.ToString())));
+        Require((int)Piece.Terminal == 7 && (int)Piece.Terminal2 == 10 && Piece.Terminal4.Label() == "터미널 4");
         Console.WriteLine("PASS default arrangement on 7 screens, saved widgets stay in place");
     }
 
