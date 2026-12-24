@@ -20,7 +20,13 @@ private final class FocusButton: NSButton {
 
     override func draw(_ rect: NSRect) {
         let alpha = (filled ? 0.18 : 0) + (isHighlighted ? 0.2 : (hovering ? 0.12 : 0))
-        if alpha > 0 { pill(bounds, bounds.width / 2, color(0xffffff, alpha)) }
+        let middle = filled ? bounds.minY + bounds.height * CatMark.faceLevel : bounds.midY
+        if filled {
+            CatMark.head(
+                at: NSPoint(x: bounds.midX, y: middle), height: bounds.height, color(0xffffff, alpha))
+        } else if alpha > 0 {
+            pill(bounds, bounds.width / 2, color(0xffffff, alpha))
+        }
         let size = bounds.width * (filled ? 0.42 : 0.45)
         let style = NSImage.SymbolConfiguration(pointSize: size, weight: .semibold)
             .applying(.init(paletteColors: [.white]))
@@ -30,7 +36,7 @@ private final class FocusButton: NSButton {
         else { return }
         icon.draw(
             in: NSRect(
-                x: bounds.midX - icon.size.width / 2, y: bounds.midY - icon.size.height / 2,
+                x: bounds.midX - icon.size.width / 2, y: middle - icon.size.height / 2,
                 width: icon.size.width, height: icon.size.height))
     }
 }
@@ -98,9 +104,11 @@ final class FocusView: NSView {
     override func layout() {
         super.layout()
         var x = tile.maxX - 14 * scale
-        for (button, size) in [(skip, 30.0), (play, 36.0), (restart, 30.0)] {
+        for (button, size) in [(skip, 30.0), (play, 40.0), (restart, 30.0)] {
             let side = size * scale
-            button.frame = NSRect(x: x - side, y: tile.midY - side / 2, width: side, height: side)
+            // The ears stand above the row, so that all three symbols stay on one line.
+            let level = button.filled ? CatMark.faceLevel : 0.5
+            button.frame = NSRect(x: x - side, y: tile.midY - side * level, width: side, height: side)
             x -= side + 4 * scale
         }
     }

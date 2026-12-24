@@ -28,15 +28,18 @@ internal sealed class FocusView : Tile
 
     private double Unit => Math.Min(ActualWidth / 264, ActualHeight / 84);
 
+    private static double Level(int index) => index == 1 ? Icon.FaceLevel : 0.5;
+
     public Rect Button(int index)
     {
         var k = Unit;
-        double[] sizes = [30, 36, 30];
+        double[] sizes = [30, 40, 30];
         var x = ActualWidth - 14 * k;
         for (var i = 2; ; i--)
         {
             var side = sizes[i] * k;
-            if (i == index) return new(x - side, ActualHeight / 2 - side / 2, side, side);
+            // The ears stand above the row, so that all three symbols stay on one line.
+            if (i == index) return new(x - side, ActualHeight / 2 - side * Level(i), side, side);
             x -= side + 4 * k;
         }
     }
@@ -99,8 +102,10 @@ internal sealed class FocusView : Tile
         {
             var r = Button(i);
             var alpha = (i == 1 ? 0.18 : 0) + (hover == i ? 0.14 : 0);
-            if (alpha > 0) g.DrawEllipse(Paint.Brush(Paint.White, alpha), null, new(r.X + r.Width / 2, r.Y + r.Height / 2), r.Width / 2, r.Height / 2);
-            g.Draw(icons[i], r.X + r.Width / 2, r.Y + r.Height / 2, r.Width * (i == 1 ? 0.5 : 0.56), i != 0, stroke: 2.1);
+            double x = r.X + r.Width / 2, y = r.Y + r.Height * Level(i);
+            if (i == 1) g.Head(x, y, r.Height, alpha);
+            else if (alpha > 0) g.DrawEllipse(Paint.Brush(Paint.White, alpha), null, new(x, y), r.Width / 2, r.Height / 2);
+            g.Draw(icons[i], x, y, r.Width * (i == 1 ? 0.45 : 0.56), i != 0, stroke: 2.1);
         }
     }
 }

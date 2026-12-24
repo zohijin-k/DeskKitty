@@ -27,6 +27,23 @@ enum CatMark {
         return p
     }()
 
+    /// The middle of the face without the ears, and the full height with them.
+    private static let middle: CGFloat = 13.4, bottom: CGFloat = 21.8, height: CGFloat = 20
+
+    /// How far up the middle of the face is in a frame that just holds the head.
+    static let faceLevel = (bottom - middle) / height
+
+    /// A plain head in place of a circle, centered on the face and measured with the ears.
+    static func head(at center: NSPoint, height full: CGFloat, _ tint: NSColor) {
+        let k = full / height
+        let shape = face.copy() as! NSBezierPath
+        shape.transform(
+            using: AffineTransform(
+                m11: k, m12: 0, m21: 0, m22: -k, tX: center.x - 12 * k, tY: center.y + middle * k))
+        tint.setFill()
+        shape.fill()
+    }
+
     static func draw(_ done: Bool, _ tint: Int, at center: NSPoint, size: CGFloat, check: Bool = true) {
         let k = size / 24
         let place = AffineTransform(
