@@ -135,8 +135,10 @@ internal static class Icon
     /// <summary>The check box of a categorized to-do: a cat face that fills with the category color.</summary>
     public static void Mark(this DrawingContext g, bool done, int hex, double x, double y, double size)
     {
-        g.Draw(Cat, x, y, size, true, done ? hex : Paint.White, done ? 1 : 0.26);
+        g.Draw(Cat, x, y, size, true, done ? hex : 0x131424, done ? 1 : 0.28);
+        // An open box needs a clear outline to stand out on any wallpaper.
         if (done) g.Draw(Tick, x, y, size, false, 0x1d2133, 1, 2.6);
+        else g.Draw(Cat, x, y, size, false, Paint.White, 0.95, 2.2);
     }
 
     /// <summary>Weather symbol centered on a point.</summary>
