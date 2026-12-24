@@ -27,9 +27,10 @@ final class DeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         prefs.register(defaults: [
             "terminalOn": testing, "clock": true, "dock": true, "gardenOn": testing, "monitorOn": true,
             "glass": 50, "size": 125, "cornerGrid": true, "gridSize": 115, "shelfAtDock": true,
-            "shelfBottomLeft": true, "showCards": true, "shelf": true, "shelfBelow": true,
+            "shelfBottomLeft": true, "shelf": true, "shelfBelow": true,
             "hideOriginals": false, "reminderDisplay": 0, "focusOn": true, FocusChime.key: true,
         ])
+        prefs.register(defaults: cardDefaults(prefs.object(forKey: "showCards")))
         configureEditMenu()
         guard !NSScreen.screens.isEmpty else { exit(2) }
         prefs.register(defaults: ["NSStatusItem Preferred Position DeskKittyMenu": 215.0])
