@@ -103,7 +103,7 @@ jobs:
           sed -i 's/\r$//' SHA256SUMS
           sha256sum -c SHA256SUMS
           gh release create "$TAG" DeskKitty-Windows-Setup.exe DeskKitty-Windows.zip SHA256SUMS --verify-tag \
-            --prerelease --latest=false --title "DeskKitty for Windows ${TAG%%-*} (미리보기)" --notes-file ../windows/docs/release-notes.md
+            --prerelease --latest=false --title "DeskKitty for Windows ${TAG%%-*} (미리보기 ${TAG##*.})" --notes-file ../windows/docs/release-notes.md
       - name: Download the public files again
         run: |
           mkdir public && cd public

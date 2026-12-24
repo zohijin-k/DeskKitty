@@ -183,6 +183,15 @@ internal static class Program
                         }
                         else if (list.Length > 0 && area.W >= 1900) Require(false, $"{name} {corner} {place}: {list}");
                     }
+        // Hiding one card leaves every other widget where it was.
+        foreach (var (name, area) in areas)
+            foreach (var hidden in new[] { Piece.Weather, Piece.Calendar, Piece.Reminders })
+            {
+                var all = DefaultLayout.Fill([], new() { Visible = first }, area);
+                var rest = first.Where(k => k != hidden).ToHashSet();
+                var less = DefaultLayout.Fill([], new() { Visible = rest }, area);
+                foreach (var key in rest) Require(less[key] == all[key], $"{name}: hiding {hidden} moved {key} from {all[key]} to {less[key]}");
+            }
         var screen = new Box(0, 0, 1920, 1032);
         var saved = new Arrangement { [Piece.Clock] = new(1200, 24, 481, 249), [Piece.Weather] = new(400, 500, 300, 200) };
         var next = DefaultLayout.Fill(saved, new(), screen);

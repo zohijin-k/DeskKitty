@@ -5,6 +5,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Version>1.4.0</Version>
+    <InformationalVersion>1.4.0 미리보기 2</InformationalVersion>
     <Product>DeskKitty</Product>
     <Copyright>Copyright © 2026 zohijin-k</Copyright>
     <SatelliteResourceLanguages>ko</SatelliteResourceLanguages>

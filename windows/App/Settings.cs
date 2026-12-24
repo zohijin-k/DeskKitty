@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using DeskKitty.Core;
 
 namespace DeskKitty;
@@ -66,7 +67,12 @@ internal sealed class PinnedFolder
 internal sealed class Settings
 {
     public bool Clock { get; set; } = true;
-    public bool Cards { get; set; } = true;
+    public bool Weather { get; set; } = true;
+    public bool Calendar { get; set; } = true;
+    public bool Todo { get; set; } = true;
+    /// <summary>The first preview had one switch for these three. Read once, never written again.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Cards { get; set; }
     public bool Garden { get; set; }
     public bool Monitor { get; set; } = true;
     public bool Terminal { get; set; }
@@ -97,6 +103,8 @@ internal sealed class Settings
     public static void Load()
     {
         Now = Store.Load<Settings>("settings.json");
+        if (Now.Cards == false) Now.Weather = Now.Calendar = Now.Todo = false;
+        Now.Cards = null;
         if (Now.CardSize is not { Length: 3 }) Now.CardSize = [0, 0, 2];
         if (!Core.Garden.ValidLogin(Now.GitHubUser)) Now.GitHubUser = "";
         Now.Folders ??= [];
@@ -113,7 +121,9 @@ internal sealed class Settings
     public bool Shows(Piece piece) => piece switch
     {
         Piece.Clock => Clock,
-        Piece.Weather or Piece.Calendar or Piece.Reminders => Cards,
+        Piece.Weather => Weather,
+        Piece.Calendar => Calendar,
+        Piece.Reminders => Todo,
         Piece.Garden => Garden,
         Piece.Monitor => Monitor,
         Piece.Terminal => Terminal,

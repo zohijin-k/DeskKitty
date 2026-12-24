@@ -65,7 +65,7 @@ internal sealed class Online
     public void Refresh(bool forceGarden = false)
     {
         var now = DateTime.Now;
-        if (Settings.Now.Cards && now >= weatherDue && City.Find(Settings.Now.City) is { } city)
+        if (Settings.Now.Weather && now >= weatherDue && City.Find(Settings.Now.City) is { } city)
         {
             weatherDue = now.AddMinutes(5);
             _ = LoadWeather(city, weatherTurn);

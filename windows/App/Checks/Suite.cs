@@ -78,6 +78,7 @@ internal static class Suite
             Step("first launch arrangement", () => { kitty = new(); FirstRun(kitty); });
             if (kitty is not null)
             {
+                Step("weather, calendar and to-dos separately", () => Separately(kitty));
                 Step("windows stay between the desktop and applications", () => WithApplication(w => Layers(kitty, w)));
                 Step("mouse and keyboard", () => WithApplication(w => Hands(kitty, w)));
                 Step("terminal", () => Terminal(kitty));
@@ -111,6 +112,17 @@ internal static class Suite
         Settings.Save();
         Settings.Load();
         Check(Settings.Now.TodoMode == 5 && Settings.Now.CardSize.SequenceEqual([0, 1, 2]));
+        // Files from the first preview had one switch for weather, calendar and to-dos.
+        foreach (var old in new[] { true, false })
+        {
+            File.WriteAllText(Store.At("settings.json"), $"{{ \"Cards\": {(old ? "true" : "false")}, \"City\": \"부산\" }}");
+            Settings.Load();
+            Check(Settings.Now.Weather == old && Settings.Now.Calendar == old && Settings.Now.Todo == old && Settings.Now.City == "부산");
+            Settings.Now.Calendar = !old;
+            Settings.Save();
+            Settings.Load();
+            Check(Settings.Now.Weather == old && Settings.Now.Calendar == !old && !File.ReadAllText(Store.At("settings.json")).Contains("Cards"));
+        }
         File.WriteAllText(Store.At("settings.json"), "{ broken");
         Settings.Load();
         Check(Settings.Now.TodoMode == TodoList.Automatic && File.ReadAllText(Store.At("settings.json.broken")) == "{ broken");
@@ -148,6 +160,29 @@ internal static class Suite
         Wait(0.6);
         Placed(kitty);
         Screen("02-everything");
+    }
+
+    private static void Separately(Kitty kitty)
+    {
+        void Flip(string name)
+        {
+            var menu = kitty.MenuItems().OfType<MenuItem>().First(i => (string)i.Header == "위젯 켜고 끄기");
+            menu.Items.OfType<MenuItem>().First(i => (string)i.Header == name).RaiseEvent(new(MenuItem.ClickEvent));
+            Wait(0.3);
+        }
+        (string Name, Piece Key)[] cards = [("날씨", Piece.Weather), ("달력", Piece.Calendar), ("할 일", Piece.Reminders)];
+        var before = kitty.Frames;
+        foreach (var (name, key) in cards)
+        {
+            Flip(name);
+            foreach (var k in Pieces.All) Check(kitty.Window(k).IsVisible == (k != key), $"{name} off: {k}");
+            if (Displays.Primary.Work.W >= 1900)
+                foreach (var k in Pieces.All.Where(k => k != key)) Check(kitty.Frames[k] == before[k], $"{name} off: {k} moved from {before[k]} to {kitty.Frames[k]}");
+            if (key == Piece.Weather) Screen("02-without-weather");
+            Flip(name);
+            Check(kitty.Window(key).IsVisible && Pieces.All.All(k => kitty.Frames[k] == before[k]), $"{name} on again");
+        }
+        Placed(kitty);
     }
 
     // Order

@@ -278,7 +278,9 @@ internal sealed partial class Kitty
     {
         MenuItem Toggle(string name, bool on, Action<bool> set) => Menus.Item(name, () => Change(() => set(!on)), on);
         yield return Toggle("플립 시계", S.Clock, v => S.Clock = v);
-        yield return Toggle("날씨 · 달력 · 할 일", S.Cards, v => S.Cards = v);
+        yield return Toggle("날씨", S.Weather, v => S.Weather = v);
+        yield return Toggle("달력", S.Calendar, v => S.Calendar = v);
+        yield return Toggle("할 일", S.Todo, v => S.Todo = v);
         yield return Menus.Item("GitHub 잔디", () =>
         {
             if (!S.Garden && S.GitHubUser.Length == 0) ChooseGitHub();
