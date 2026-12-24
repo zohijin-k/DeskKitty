@@ -935,7 +935,7 @@ internal static class Suite
         var states = new DrawingVisual();
         using (var g = states.RenderOpen())
         {
-            g.DrawRectangle(Paint.Brush(0x35506a), null, new(0, 0, 1400, 760));
+            g.DrawRectangle(Paint.Brush(0x35506a), null, new(0, 0, 1500, 760));
             var codes = new[] { 0, 1, 3, 45, 51, 61, 71, 95 };
             for (var i = 0; i < codes.Length; i++)
                 foreach (var night in new[] { false, true })
@@ -973,11 +973,11 @@ internal static class Suite
             var grouped = new TodoList();
             Group(grouped);
             grouped.Add("분류 없는 일");
-            x = 1130;
+            x = 1230;
             Add(new TodoTile { List = grouped }, 240, 290, 130);
             var tight = new TodoList();
             tight.Add("다음 주까지 준비할 내용과 일정을 길게 적어 둔 할 일", DateTime.Today.AddDays(-3), tight.AddGroup("아주 긴 분류 이름을 붙인 경우의 모습"));
-            x = 1130;
+            x = 1230;
             Add(new TodoTile { List = tight }, 146, 121, 435);
             x = 20;
             Add(new ShelfView { Entries = folders, Horizontal = false }, 240, 216, 410);
@@ -989,7 +989,7 @@ internal static class Suite
                 Add(c, 209, 108, 410);
             }
         }
-        var all = new RenderTargetBitmap(2100, 1140, 144, 144, PixelFormats.Pbgra32);
+        var all = new RenderTargetBitmap(2250, 1140, 144, 144, PixelFormats.Pbgra32);
         all.Render(states);
         Save(all, "states");
     }

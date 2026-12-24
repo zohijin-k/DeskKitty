@@ -35,6 +35,10 @@ internal sealed class TodoWindow : WidgetWindow
         close.Click += (_, _) => Hide();
         DockPanel.SetDock(close, Dock.Right);
         header.Children.Add(close);
+        var create = new Button { Content = "＋ 분류 추가", FontSize = 12, MinHeight = 28, Padding = new(12, 0, 12, 0), Margin = new(0, 0, 6, 0) };
+        create.Click += (_, _) => NewGroup();
+        DockPanel.SetDock(create, Dock.Right);
+        header.Children.Add(create);
         header.Children.Add(new TextBlock { Text = "할 일", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center });
         header.Children.Add(count);
         header.MouseLeftButtonDown += (_, _) => DragMove();
@@ -178,7 +182,7 @@ internal sealed class TodoWindow : WidgetWindow
         if (group is not null)
         {
             line.Children.Add(new IconButton(DeskKitty.Icon.Plus, $"{group.Name}에 추가", () => Aim(group), 13));
-            var more = new IconButton(DeskKitty.Icon.More, $"{group.Name} 분류 설정", () => OpenGroupMenu(group), 15);
+            var more = new IconButton(DeskKitty.Icon.More, $"{group.Name} 분류 설정", () => OpenGroupMenu(group), 17);
             DockPanel.SetDock(more, Dock.Right);
             row.Children.Add(more);
         }
@@ -221,9 +225,6 @@ internal sealed class TodoWindow : WidgetWindow
                 FontSize = 13, Foreground = Paint.Brush(Paint.White, 0.7), Margin = new(4, 14, 0, 14),
             });
         for (var i = 0; !list.Grouped && i < open.Count; i++) rows.Children.Add(Row(open[i], TodoTile.Colors[i % TodoTile.Colors.Length]));
-        var create = new Button { Content = "＋ 분류 추가", FontSize = 12, MinHeight = 30, Margin = new(0, 12, 0, 0), Padding = new(12, 0, 12, 0), HorizontalAlignment = HorizontalAlignment.Left };
-        create.Click += (_, _) => NewGroup();
-        rows.Children.Add(create);
         if (done.Count == 0) return;
         var bar = new DockPanel { Margin = new(0, 10, 0, 2) };
         var clear = new Button { Content = "모두 지우기", FontSize = 11.5, MinHeight = 26, Background = Brushes.Transparent, Padding = new(8, 0, 8, 0) };
@@ -262,14 +263,14 @@ internal sealed class TodoWindow : WidgetWindow
         row.Children.Add(remove);
         if (finished)
         {
-            row.Children.Add(new TextBlock { Text = item.Title, FontSize = 13.5, Foreground = Paint.Brush(Paint.White, 0.55), TextDecorations = TextDecorations.Strikethrough, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new(6, 0, 0, 0) });
+            row.Children.Add(new TextBlock { Text = item.Title, FontSize = 13.5, Foreground = Paint.Brush(Paint.White, 0.55), TextDecorations = TextDecorations.Strikethrough, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new(list.Grouped ? 10 : 6, 0, 0, 0) });
             return row;
         }
         var late = item.Due < DateTime.Today;
         var date = new Button
         {
-            Content = item.Due is { } d ? TodoList.DueText(d, DateTime.Today) : list.Grouped ? "⋯" : "날짜", FontSize = 11.5, MinHeight = 26, Padding = new(7, 0, 7, 0), Background = Brushes.Transparent,
-            Foreground = late ? Paint.Brush(0xffa7a0) : Paint.Brush(Paint.White, item.Due is null ? 0.4 : 0.8),
+            Content = item.Due is { } d ? TodoList.DueText(d, DateTime.Today) : list.Grouped ? "⋯" : "날짜", FontSize = item.Due is null && list.Grouped ? 15 : 11.5, MinHeight = 26, Padding = new(7, 0, 7, 0), Background = Brushes.Transparent,
+            Foreground = late ? Paint.Brush(0xffa7a0) : Paint.Brush(Paint.White, item.Due is null && !list.Grouped ? 0.4 : 0.8),
         };
         AutomationProperties.SetName(date, $"{item.Title} 날짜{(list.Grouped ? "와 분류" : "")}");
         date.Click += (_, _) => PickDue(item.Due, next => { item.Due = next; Commit(); }, list.Grouped
