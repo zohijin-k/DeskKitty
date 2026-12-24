@@ -320,6 +320,13 @@ internal static class Program
         Require(list.Open.Count == 2 && list.Finished.Single().Title == "보고서" && list.Open[0].Due == today.AddDays(3));
         Require(TodoList.DueText(today, today) == "오늘" && TodoList.DueText(today.AddDays(-2), today) == "2일 지남");
         Require(TodoList.DueText(new(2027, 1, 3), today) == "2027. 1. 3.");
+        // The calendar starts on a Sunday and holds every day of any month, also in leap years.
+        for (var month = new DateTime(2024, 1, 1); month.Year < 2032; month = month.AddMonths(1))
+        {
+            var start = TodoList.MonthStart(month.AddDays(20));
+            Require(start.DayOfWeek == DayOfWeek.Sunday && start <= month && start > month.AddDays(-7) && start.AddDays(TodoList.MonthDays) >= month.AddMonths(1));
+        }
+        Require(TodoList.MonthStart(today) == new DateTime(2026, 11, 29) && TodoList.MonthStart(new(2026, 2, 28)) == new DateTime(2026, 2, 1));
         Require(TodoList.Limit(0, 900) == 0 && TodoList.Limit(1, 900) == 0 && TodoList.Limit(3, 900) == 3);
         Require(TodoList.Limit(5, 100) == 3 && TodoList.Limit(6, 178) == 7);
         Console.WriteLine("PASS to-do order, due dates, saving and preview limits");

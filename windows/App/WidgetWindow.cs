@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using DeskKitty.Core;
@@ -91,6 +92,19 @@ internal class WidgetWindow : Window
             if (level == Level.Desk) Desk.Sync();
         }
         else Hide();
+    }
+
+    /// <summary>Show as a dialog centered on another window, whose contents are dimmed meanwhile.</summary>
+    protected void ShowOver(WidgetWindow below, double wide, double tall)
+    {
+        var area = Displays.For(below.Frame).Work.Inset(12);
+        Place(new(
+            Math.Clamp(below.Frame.MidX - wide / 2, area.X, Math.Max(area.X, area.Right - wide)),
+            Math.Clamp(below.Frame.MidY - tall / 2, area.Y, Math.Max(area.Y, area.Bottom - tall)), wide, tall));
+        var page = (below.Content as Decorator)?.Child;
+        if (page is not null) page.Opacity = 0.35;
+        try { ShowDialog(); }
+        finally { if (page is not null) page.Opacity = 1; }
     }
 
     /// <summary>Let clicks reach the desktop underneath.</summary>

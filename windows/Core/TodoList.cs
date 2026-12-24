@@ -121,6 +121,16 @@ public sealed class TodoList
         return item;
     }
 
+    /// <summary>A month on a calendar with six weeks, so that its height never changes.</summary>
+    public const int MonthDays = 42;
+
+    /// <summary>The Sunday that starts the first week of the month.</summary>
+    public static DateTime MonthStart(DateTime day)
+    {
+        var first = new DateTime(day.Year, day.Month, 1);
+        return first.AddDays(-(int)first.DayOfWeek);
+    }
+
     public static string DueText(DateTime due, DateTime today)
     {
         var days = (due.Date - today.Date).Days;

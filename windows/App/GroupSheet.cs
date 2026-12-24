@@ -86,7 +86,7 @@ internal sealed class GroupSheet : WidgetWindow
         };
     }
 
-    private static Button Large(string text)
+    internal static Button Large(string text)
     {
         var button = new Button { Content = text, Height = 48, FontSize = 14, FontWeight = FontWeights.Bold };
         button.Loaded += (_, _) =>
@@ -133,17 +133,10 @@ internal sealed class GroupSheet : WidgetWindow
         var sheet = new GroupSheet(
             group is null ? "새 분류" : "분류 바꾸기", group is null ? "추가" : "저장", group?.Name ?? "", group?.Color ?? list.NextColor(),
             name => list.GroupProblem(name, group));
-        var area = Displays.For(over.Frame).Work.Inset(12);
-        sheet.Place(new(
-            Math.Clamp(over.Frame.MidX - Wide / 2, area.X, Math.Max(area.X, area.Right - Wide)),
-            Math.Clamp(over.Frame.MidY - Tall / 2, area.Y, Math.Max(area.Y, area.Bottom - Tall)), Wide, Tall));
 #if DESKKITTY_TESTS
         Checks.Suite.OnGroup?.Invoke(sheet);
 #endif
-        var page = (over.Content as Decorator)?.Child;
-        if (page is not null) page.Opacity = 0.35;
-        try { sheet.ShowDialog(); }
-        finally { if (page is not null) page.Opacity = 1; }
+        sheet.ShowOver(over, Wide, Tall);
         return sheet.accepted ? (TodoList.GroupName(sheet.Input.Text), sheet.Tint) : null;
     }
 }

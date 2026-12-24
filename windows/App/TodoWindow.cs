@@ -51,7 +51,7 @@ internal sealed class TodoWindow : WidgetWindow
         var entry = new DockPanel { Margin = new(0, 0, 0, 10) };
         var add = new Button { Content = "추가", Margin = new(6, 0, 0, 0), Background = Paint.Brush(0x78d5ff, 0.32) };
         add.Click += (_, _) => Add();
-        due.Click += (_, _) => PickDue(nextDue, d => { nextDue = d; ShowDue(); input.Focus(); });
+        due.Click += (_, _) => PickDue(nextDue, d => { nextDue = d; ShowDue(); Resume(); });
         where.Click += (_, _) => Menus.Open(
             [.. Choices(target, g => Aim(g)), Menus.Line(), Menus.Item("분류 추가…", NewGroup)]);
         DockPanel.SetDock(add, Dock.Right);
@@ -94,7 +94,19 @@ internal sealed class TodoWindow : WidgetWindow
         input.Focus();
     }
 
-    private void ShowDue() => due.Content = nextDue is { } d ? TodoList.DueText(d, DateTime.Today) : "날짜";
+    private void ShowDue()
+    {
+        due.Content = nextDue is { } d ? TodoList.DueText(d, DateTime.Today) : "날짜";
+        AutomationProperties.SetName(due, "새 일정 날짜" + (nextDue is null ? "" : " " + due.Content));
+    }
+
+    /// <summary>Return to typing after a menu or a dialog.</summary>
+    private void Resume()
+    {
+        Native.SetForegroundWindow(Handle);
+        Activate();
+        input.Focus();
+    }
 
     public void Add(string? text = null)
     {
@@ -127,9 +139,7 @@ internal sealed class TodoWindow : WidgetWindow
     {
         target = group;
         ShowTarget();
-        Native.SetForegroundWindow(Handle);
-        Activate();
-        input.Focus();
+        Resume();
     }
 
     private void ShowTarget()
@@ -187,16 +197,14 @@ internal sealed class TodoWindow : WidgetWindow
         return row;
     }
 
-    private static MenuItem[] DueItems(DateTime? current, Action<DateTime?> pick)
+    private MenuItem[] DueItems(DateTime? current, Action<DateTime?> pick)
     {
         var today = DateTime.Today;
         MenuItem Choice(string name, DateTime? d) => Menus.Item(name, () => pick(d), current == d);
-        var days = Enumerable.Range(3, 12).Select(i => today.AddDays(i));
         return
         [
             Choice("날짜 없음", null), Choice("오늘", today), Choice("내일", today.AddDays(1)), Choice("모레", today.AddDays(2)),
-            Menus.Group("다른 날", days.Select(d => (object)Choice($"{d.Month}월 {d.Day}일 {"일월화수목금토"[(int)d.DayOfWeek]}요일", d))),
-            Choice("4주 뒤", today.AddDays(28)),
+            Menus.Item("달력에서 고르기…", () => { if (DaySheet.Ask(this, current) is { } day) pick(day); }, current < today || current > today.AddDays(2)),
         ];
     }
 

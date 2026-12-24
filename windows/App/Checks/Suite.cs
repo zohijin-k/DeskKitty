@@ -22,6 +22,7 @@ internal static class Suite
 {
     public static Action<Sheet>? OnSheet;
     public static Action<GroupSheet>? OnGroup;
+    public static Action<DaySheet>? OnDay;
     public static ContextMenu? Menu;
     private static string output = "";
     private static int failures;
@@ -84,6 +85,7 @@ internal static class Suite
                 Step("mouse and keyboard", () => WithApplication(w => Hands(kitty, w)));
                 Step("to-do categories", () => Categories(kitty));
                 Step("categories with a real mouse", () => WithApplication(w => CategoryHands(kitty, w)));
+                Step("any date from the calendar", () => WithApplication(_ => AnyDate(kitty)));
                 Step("terminal", () => Terminal(kitty));
                 Step("several terminals", () => Terminals(kitty));
                 Step("folders", () => Folders(kitty));
@@ -921,6 +923,81 @@ internal static class Suite
         OnGroup = null;
         list.RemoveGroup(group);
         window.Reload();
+    }
+
+    /// <summary>Pick any day for a new item and an existing one, by mouse and keyboard.</summary>
+    private static void AnyDate(Kitty kitty)
+    {
+        const string calendar = "달력에서 고르기…";
+        static void Push(Button b) => b.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        var shown = 0;
+        void Answer(Action<DaySheet> steps) => OnDay = s => s.Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            shown++;
+            Wait(0.4);
+            try { steps(s); }
+            finally { if (s.IsVisible) Push(s.Cancel); }
+        });
+        kitty.OpenTodos();
+        Wait(0.5);
+        var window = kitty.TodoWindow!;
+        var today = DateTime.Today;
+        var target = new DateTime(today.Year, today.Month, 15).AddMonths(1);
+        Answer(s =>
+        {
+            Check(s.Month == $"{today.Year}년 {today.Month}월" && s.Day(today).IsKeyboardFocused, "starts at today");
+            Check(s.Days.All(b => b.ActualWidth >= 40 && b.ActualHeight >= 36), "days are easy to click");
+            var bounds = new Rect(0, 0, s.ActualWidth, s.ActualHeight);
+            Check(bounds.Contains(s.Cancel.TransformToAncestor(s).TransformBounds(new(s.Cancel.RenderSize))), "everything fits");
+            Screen("18-calendar");
+            Press(s, "다음 달");
+            Wait(0.2);
+            Check(s.Month == $"{target.Year}년 {target.Month}월", "next month");
+            var day = s.Day(target);
+            var spot = Pixel(day, day.ActualWidth / 2, day.ActualHeight / 2);
+            if (At(spot) == s.Handle) Click(spot);
+            else { Say($"  not checked: {ClassOf(At(spot))} covers the calendar"); Push(day); }
+        });
+        Choose(window, "새 일정 날짜", calendar);
+        Check(System.Windows.Input.Keyboard.FocusedElement is TextBox && window.IsKeyboardFocusWithin, "typing continues after choosing");
+        window.Add("치과 예약");
+        var item = kitty.Todos.Items[^1];
+        Check(item.Title == "치과 예약" && item.Due == target, $"the new item is due {item.Due}");
+        Check(File.ReadAllText(Store.At("todo.json")).Contains($"{target:yyyy-MM-dd}"), "the date is saved");
+        Screen("18-calendar-added");
+
+        Answer(s =>
+        {
+            Check(s.Month == $"{target.Year}년 {target.Month}월" && s.Day(target).IsKeyboardFocused, "opens at the current date");
+            Screen("18-calendar-chosen");
+            Push(s.Cancel);
+        });
+        Choose(window, "치과 예약 날짜와 옮기기", calendar);
+        Check(item.Due == target, "cancel keeps the date");
+
+        var later = target.AddMonths(1).AddDays(8);
+        Answer(s =>
+        {
+            if (At(Middle(s)) == s.Handle)
+            {
+                foreach (byte key in new byte[] { 0x22, 0x27, 0x28 }) Key(key); // Page Down, Right, Down
+                Check(s.IsVisible && s.Day(later).IsKeyboardFocused, "keys move through the calendar");
+                Key(0x0D);
+            }
+            else
+            {
+                Press(s, "다음 달");
+                Push(s.Day(later));
+            }
+        });
+        Choose(window, "치과 예약 날짜와 옮기기", calendar);
+        Check(item.Due == later, $"changed to {item.Due}");
+        Check(shown == 3 && window.IsVisible && window.Content is Decorator { Child.Opacity: 1 }, "the window is back to normal");
+        OnDay = null;
+        kitty.Todos.Items.Remove(item);
+        window.Reload();
+        window.Hide();
+        kitty.Apply();
     }
 
     private static void Press(DependencyObject window, string button)
