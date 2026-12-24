@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -140,12 +142,104 @@ internal sealed class TodoTile() : Tile("할 일")
     public static readonly int[] Colors = [0xffbfab, 0x9be1ff, 0xb3edd6, 0xffdf92, 0xd9c2ff];
     public TodoList List = new();
     public int Mode = TodoList.Automatic;
+    /// <summary>The check box of an item was clicked.</summary>
+    public Action<TodoItem>? Checked { get; set; }
+    /// <summary>The plus button of a category was clicked.</summary>
+    public Action<TodoGroup>? Adding { get; set; }
+
+    private const double Top = 36, Bottom = 9, HeadRow = 27, ItemRow = 21;
+    private const int Loose = 0xd5d9e4;
+    private readonly Dictionary<object, Rect> spots = [];
+    private double scroll, overflow;
+
+    /// <summary>Where an item's check box or a category's plus button is, if it can be clicked now.</summary>
+    public Rect? Spot(object key) => spots.TryGetValue(key, out var r) ? r : null;
+    public bool Scrolls => overflow > 0;
+
+    protected override void OnClick(Point p)
+    {
+        foreach (var (key, area) in spots)
+        {
+            if (!area.Contains(p)) continue;
+            if (key is TodoItem item) Checked?.Invoke(item);
+            else Adding?.Invoke((TodoGroup)key);
+            return;
+        }
+        base.OnClick(p);
+    }
+
+    protected override void OnMouseWheel(MouseWheelEventArgs e)
+    {
+        if (overflow <= 0) return;
+        e.Handled = true;
+        scroll = Math.Clamp(scroll - e.Delta / 120.0 * 2 * ItemRow, 0, overflow);
+        InvalidateVisual();
+    }
+
+    private void Sections(DrawingContext g, double w, double h)
+    {
+        var sections = List.Today(DateTime.Today);
+        var view = new Rect(0, Top, w, h - Top - Bottom);
+        var total = sections.Sum(s => HeadRow + s.Items.Count * ItemRow) + 4 * (sections.Count - 1);
+        overflow = Math.Max(0, total - view.Height);
+        scroll = Math.Clamp(scroll, 0, overflow);
+        g.PushClip(new RectangleGeometry(view));
+        void Spot(object key, Rect r)
+        {
+            r.Intersect(view);
+            if (!r.IsEmpty && r.Height > 4) spots[key] = r;
+        }
+        var y = Top - scroll;
+        foreach (var (group, items) in sections)
+        {
+            var tint = group?.Color ?? Loose;
+            var name = Paint.Text(group?.Name ?? "분류 없음", 11.5, FontWeights.Bold, Paint.Brush(tint));
+            name.MaxTextWidth = Math.Max(20, w - 24 - 42);
+            name.MaxLineCount = 1;
+            name.Trimming = TextTrimming.CharacterEllipsis;
+            var mid = y + HeadRow / 2;
+            var pill = new Rect(13, mid - 10.5, name.Width + (group is null ? 20 : 37), 21);
+            g.Pill(pill, 10.5, Paint.Brush(Paint.White, 0.13));
+            g.DrawText(name, new(pill.X + 10, mid - name.Height / 2));
+            if (group is not null)
+            {
+                var x = pill.Right - 11.5;
+                g.DrawEllipse(Paint.Brush(Paint.White, 0.2), null, new(x, mid), 8, 8);
+                g.Draw(Icon.Plus, x, mid, 11, false, stroke: 2.6);
+                Spot(group, new(x - 12, mid - 12, 25, 24));
+            }
+            y += HeadRow;
+            foreach (var item in items)
+            {
+                mid = y + ItemRow / 2;
+                var done = item.Done is not null;
+                g.Mark(done, tint, 23, mid, 15);
+                Spot(item, new(10, y, 27, ItemRow));
+                // Only a date other than today is worth the space.
+                var used = 0.0;
+                if (!done && item.Due is { } due && due.Date != DateTime.Today)
+                {
+                    var late = due.Date < DateTime.Today;
+                    used = 6 + g.Label(TodoList.DueText(due, DateTime.Today), w - 15, mid, 10.5, FontWeights.Medium, late ? 0xffa7a0 : Paint.White, late ? 1 : 0.7, TextAlignment.Right);
+                }
+                g.Label(item.Title, 37, mid, 12, FontWeights.Medium, alpha: done ? 0.55 : 1, max: Math.Max(20, w - 37 - 15 - used));
+                y += ItemRow;
+            }
+            y += 4;
+        }
+        g.Pop();
+        if (overflow <= 0) return;
+        var thumb = Math.Max(16, view.Height * view.Height / total);
+        g.Pill(new(w - 7, view.Y + (view.Height - thumb) * scroll / overflow, 3, thumb), 1.5, Paint.Brush(Paint.White, 0.35));
+    }
 
     protected override void OnRender(DrawingContext g)
     {
         g.Card(Bounds);
         double w = ActualWidth, h = ActualHeight;
         var open = List.Open;
+        spots.Clear();
+        overflow = 0;
         if (h < 118)
         {
             var mid = h / 2;
@@ -154,10 +248,11 @@ internal sealed class TodoTile() : Tile("할 일")
             if (Mode > 0) g.Label(open.Count == 0 ? "모두 완료" : $"{open.Count}개 남음", 56, mid + 11, 11, FontWeights.Medium, alpha: 0.84);
             return;
         }
-        g.Label("할 일", 16, 18, 14, FontWeights.Bold);
+        var grouped = List.Grouped && Mode > 1;
+        g.Label(grouped ? "오늘 할 일" : "할 일", 16, 18, 14, FontWeights.Bold);
         g.Pill(new(15, 33, w - 30, 0.8), 0.4, Paint.Brush(Paint.White, 0.25));
         var center = 33 + (h - 33) / 2;
-        if (Mode == 0 || (open.Count == 0 && List.Items.Count == 0))
+        if (Mode == 0 || (!grouped && open.Count == 0 && List.Items.Count == 0))
         {
             g.Draw(Icon.List, w - 25, 18, 17, false);
             g.Draw(Icon.List, w / 2, center - 12, 27, false);
@@ -165,6 +260,11 @@ internal sealed class TodoTile() : Tile("할 일")
             return;
         }
         g.Label(open.Count > 999 ? "999+" : $"{open.Count}", w - 17, 18, open.Count > 99 ? 15 : 21, FontWeights.Bold, align: TextAlignment.Right);
+        if (grouped)
+        {
+            Sections(g, w, h);
+            return;
+        }
         var limit = TodoList.Limit(Mode, h);
         if (open.Count == 0 || limit == 0)
         {

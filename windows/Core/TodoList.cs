@@ -12,11 +12,35 @@ public sealed class TodoItem
     /// <summary>A calendar day without a time.</summary>
     public DateTime? Due { get; set; }
     public DateTime? Done { get; set; }
+    /// <summary>The category. Null, or the ID of a deleted category, means none.</summary>
+    public Guid? Group { get; set; }
 }
+
+public sealed class TodoGroup
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Name { get; set; } = "";
+    public int Color { get; set; } = TodoList.Palette[0].Color;
+}
+
+/// <summary>One category and what it shows today. Items without a category have no group.</summary>
+public sealed record TodoSection(TodoGroup? Group, List<TodoItem> Items);
 
 public sealed class TodoList
 {
+    public static readonly (string Name, int Color)[] Palette =
+        [("분홍", 0xffb3c7), ("초록", 0xb5dba0), ("파랑", 0x9bcbff), ("보라", 0xc9b3ff), ("노랑", 0xffdf92), ("주황", 0xffbf9b), ("민트", 0xa9ecdd)];
+
+    public const int GroupNameLength = 20;
+
+    private List<TodoGroup> groups = [];
     public List<TodoItem> Items { get; set; } = [];
+
+    /// <summary>Categories are optional. Lists saved by older versions have none.</summary>
+    public List<TodoGroup> Groups { get => groups; set => groups = value ?? []; }
+
+    public bool Grouped => groups.Count > 0;
+    public TodoGroup? GroupOf(TodoItem item) => groups.Find(g => g.Id == item.Group);
 
     /// <summary>Dated items first, then the newest.</summary>
     public List<TodoItem> Open =>
@@ -24,17 +48,66 @@ public sealed class TodoList
 
     public List<TodoItem> Finished => [.. Items.Where(i => i.Done is not null).OrderByDescending(i => i.Done)];
 
+    /// <summary>
+    /// Today's list by category. Finished items keep their place until the day ends, and
+    /// unfinished ones stay for the next day.
+    /// </summary>
+    public List<TodoSection> Today(DateTime today)
+    {
+        List<TodoItem> In(TodoGroup? group) =>
+            [.. Items.Where(i => GroupOf(i) == group && !(i.Done < today.Date)).OrderBy(i => i.Due ?? DateTime.MaxValue).ThenBy(i => i.Created)];
+        List<TodoSection> sections = [.. groups.Select(g => new TodoSection(g, In(g)))];
+        var loose = In(null);
+        if (loose.Count > 0) sections.Add(new(null, loose));
+        return sections;
+    }
+
+    public List<TodoItem> FinishedBefore(DateTime today) => [.. Finished.Where(i => i.Done < today.Date)];
+
+    /// <summary>Returns null for an empty name or one that is already used.</summary>
+    public TodoGroup? AddGroup(string name)
+    {
+        var text = GroupName(name);
+        if (text.Length == 0 || groups.Exists(g => g.Name == text)) return null;
+        var color = Palette.Select(p => p.Color).OrderBy(c => groups.Count(g => g.Color == c)).First();
+        var group = new TodoGroup { Name = text, Color = color };
+        groups.Add(group);
+        return group;
+    }
+
+    public static string GroupName(string name)
+    {
+        var text = Clean(name);
+        return text.Length > GroupNameLength ? text[..GroupNameLength].TrimEnd() : text;
+    }
+
+    /// <summary>The items stay in the list without a category.</summary>
+    public void RemoveGroup(TodoGroup group)
+    {
+        foreach (var item in Items) if (item.Group == group.Id) item.Group = null;
+        groups.Remove(group);
+    }
+
+    public void MoveGroup(TodoGroup group, int step)
+    {
+        var from = groups.IndexOf(group);
+        var to = Math.Clamp(from + step, 0, groups.Count - 1);
+        if (from < 0 || from == to) return;
+        groups.RemoveAt(from);
+        groups.Insert(to, group);
+    }
+
     public static string Clean(string title)
     {
         var text = string.Join(' ', title.Split(['\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries)).Trim();
         return text.Length > 300 ? text[..300] : text;
     }
 
-    public TodoItem? Add(string title, DateTime? due = null)
+    public TodoItem? Add(string title, DateTime? due = null, TodoGroup? group = null)
     {
         var text = Clean(title);
         if (text.Length == 0) return null;
-        var item = new TodoItem { Title = text, Due = due?.Date };
+        var item = new TodoItem { Title = text, Due = due?.Date, Group = group?.Id };
         Items.Add(item);
         return item;
     }

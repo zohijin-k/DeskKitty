@@ -63,7 +63,14 @@ internal sealed partial class Kitty
         foreach (var tile in new Tile[] { Clock, Weather, Calendar, Todo, Garden, Monitor, Focus }) tile.Menu = OpenMenu;
         Weather.Clicked = OpenWeather;
         Calendar.Clicked = OpenCalendar;
-        Todo.Clicked = OpenTodos;
+        Todo.Clicked = () => OpenTodos();
+        Todo.Adding = g => OpenTodos(g);
+        Todo.Checked = item =>
+        {
+            item.Done = item.Done is null ? DateTime.Now : null;
+            SaveTodos();
+            todoWindow?.Reload();
+        };
         Garden.Clicked = () => Shell.Open("https://github.com/" + S.GitHubUser);
         Monitor.Clicked = () => Shell.Open(Path.Combine(Environment.SystemDirectory, "taskmgr.exe"));
         Focus.Finished = resting => { if (S.Focus && S.FocusSound) Chime.Play(resting); };
@@ -232,14 +239,16 @@ internal sealed partial class Kitty
         Shell.Open("ms-actioncenter:"); // The notification center includes the Windows calendar.
     }
 
-    public void OpenTodos()
+    private void SaveTodos()
     {
-        todoWindow ??= new(todos, () =>
-        {
-            Store.Save("todo.json", todos);
-            Todo.InvalidateVisual();
-        });
-        todoWindow.Open(windows[Piece.Reminders].Frame);
+        Store.Save("todo.json", todos);
+        Todo.InvalidateVisual();
+    }
+
+    public void OpenTodos(TodoGroup? into = null)
+    {
+        todoWindow ??= new(todos, SaveTodos);
+        todoWindow.Open(windows[Piece.Reminders].Frame, into);
     }
 
 #if DESKKITTY_TESTS
@@ -309,6 +318,11 @@ internal sealed partial class Kitty
         yield return Menus.Group("날씨 지역", Cities());
         yield return Menus.Item(S.GitHubUser.Length == 0 ? "GitHub 사용자 이름…" : $"GitHub · @{S.GitHubUser}…", ChooseGitHub);
         yield return Menus.Group("할 일 미리보기", TodoList.Modes.Select((name, i) => (object)Menus.Item(name, () => Change(() => S.TodoMode = i), S.TodoMode == i)));
+        yield return Menus.Item("할 일 분류 추가…", () =>
+        {
+            OpenTodos();
+            todoWindow!.NewGroup();
+        });
         yield return Menus.Item("포모도로 알림음", () =>
         {
             Change(() => S.FocusSound = !S.FocusSound);

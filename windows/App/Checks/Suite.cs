@@ -81,6 +81,8 @@ internal static class Suite
                 Step("weather, calendar and to-dos separately", () => Separately(kitty));
                 Step("windows stay between the desktop and applications", () => WithApplication(w => Layers(kitty, w)));
                 Step("mouse and keyboard", () => WithApplication(w => Hands(kitty, w)));
+                Step("to-do categories", () => Categories(kitty));
+                Step("categories with a real mouse", () => WithApplication(w => CategoryHands(kitty, w)));
                 Step("terminal", () => Terminal(kitty));
                 Step("folders", () => Folders(kitty));
                 Step("layout editor", () => Editing(kitty));
@@ -648,6 +650,116 @@ internal static class Suite
         dock.Enable(true);
     }
 
+    /// <summary>Adds sample categories. The caller removes them with <see cref="Ungroup"/>.</summary>
+    private static TodoGroup Group(TodoList list)
+    {
+        var study = list.AddGroup("학교 공부")!;
+        var moss = list.AddGroup("식물 관찰")!;
+        list.AddGroup("수영");
+        list.Add("과학사 책 읽기", null, study);
+        list.Add("발표 자료 만들기", DateTime.Today.AddDays(1), study);
+        list.Add("이끼 사진 정리", null, moss)!.Done = DateTime.Now;
+        list.Add("관찰 일지 쓰기", null, moss);
+        return study;
+    }
+
+    private static void Ungroup(TodoList list)
+    {
+        list.Items.RemoveAll(i => i.Group is not null);
+        list.Groups.Clear();
+    }
+
+    private static void Tap(Tile tile, Rect at)
+    {
+        // Same path as a click without moving the real pointer.
+        typeof(Tile).GetMethod("OnClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(tile, [new Point(at.X + at.Width / 2, at.Y + at.Height / 2)]);
+    }
+
+    private static void Categories(Kitty kitty)
+    {
+        var list = kitty.Todos;
+        Check(kitty.Todo.Spot(list.Items[0]) is null, "a list without categories looks as before");
+        var study = Group(list);
+        kitty.Todo.InvalidateVisual();
+        Wait(0.4);
+        Check(kitty.Todo.Scrolls, "a small card scrolls");
+        var item = list.Today(DateTime.Today)[0].Items[0];
+        Check(kitty.Todo.Spot(item) is not null && kitty.Todo.Spot(study) is not null, "check box and plus button");
+        Tap(kitty.Todo, kitty.Todo.Spot(item)!.Value);
+        Wait(0.3);
+        Check(item.Done?.Date == DateTime.Today && kitty.Todo.Spot(item) is not null, "checked on the widget and still shown");
+        Check(File.ReadAllText(Store.At("todo.json")).Contains("학교 공부"), "categories are saved");
+        Tap(kitty.Todo, kitty.Todo.Spot(item)!.Value);
+        Check(item.Done is null, "unchecked again");
+        Tap(kitty.Todo, kitty.Todo.Spot(study)!.Value);
+        Wait(0.6);
+        Check(kitty.TodoWindow is { IsVisible: true }, "plus opens the window");
+        kitty.TodoWindow!.Add("도서관 가기");
+        Check(list.Items[^1] is { Title: "도서관 가기" } added && added.Group == study.Id, "added to that category");
+        Wait(0.4);
+        Screen("15-categories");
+        OnSheet = s => s.Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            Wait(0.4);
+            Screen("16-new-category");
+            s.Accept.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); // Empty name: stays open.
+            Check(s.IsVisible, "an empty name is refused");
+            s.Cancel!.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        });
+        kitty.TodoWindow.NewGroup();
+        OnSheet = null;
+        Check(list.Groups.Count == 3);
+        kitty.TodoWindow.Hide();
+        Ungroup(list);
+        kitty.Todo.InvalidateVisual();
+        Wait(0.3);
+        Check(!kitty.Todo.Scrolls && kitty.Todo.Spot(study) is null, "back to the plain list");
+    }
+
+    private static void CategoryHands(Kitty kitty, nint window)
+    {
+        var study = Group(kitty.Todos);
+        kitty.Todo.InvalidateVisual();
+        Native.SetWindowPos(window, 0, 60, 640, 700, 360, 0x40);
+        Wait(0.5);
+        var item = kitty.Todos.Today(DateTime.Today)[0].Items[0];
+        System.Drawing.Point Spot(object key)
+        {
+            var r = kitty.Todo.Spot(key)!.Value;
+            var p = Pixel(kitty.Todo, r.X + r.Width / 2, r.Y + r.Height / 2);
+            return new(p.X, p.Y);
+        }
+        var at = Spot(item);
+        if (At(new() { X = at.X, Y = at.Y }) != kitty.Window(Piece.Reminders).Handle)
+        {
+            Say("  not checked: another window covers the widgets");
+            Ungroup(kitty.Todos);
+            return;
+        }
+        Click(new() { X = at.X, Y = at.Y });
+        Check(item.Done is not null, "a click checks the item");
+        Check(kitty.TodoWindow is not { IsVisible: true }, "without opening the window");
+        var before = kitty.Todo.Spot(item);
+        mouse_event(0x800, 0, 0, unchecked((uint)-120), 0);
+        Wait(0.4);
+        Check(kitty.Todo.Spot(item) != before, "the wheel scrolls the card");
+        mouse_event(0x800, 0, 0, 240, 0);
+        Wait(0.4);
+        Check(kitty.Todo.Spot(item) == before, "and scrolls back");
+        at = Spot(study);
+        Click(new() { X = at.X, Y = at.Y });
+        Write("새 과제");
+        Key(0x0D);
+        Check(kitty.Todos.Items[^1].Title == "새 과제" && kitty.Todos.Items[^1].Group == study.Id, "typed into the chosen category");
+        Screen("17-category-typed");
+        Key(0x1B);
+        Check(kitty.TodoWindow is { IsVisible: false }, "Esc closes the window");
+        Under(kitty, 0, "after using categories");
+        Ungroup(kitty.Todos);
+        kitty.Todo.InvalidateVisual();
+    }
+
     private static void MenusAndDialogs(Kitty kitty)
     {
         var menu = Menus.Open(kitty.MenuItems());
@@ -803,11 +915,27 @@ internal static class Suite
         image.Render(sheet);
         Save(image, "gallery");
 
+        var groups = new TodoList();
+        Group(groups);
+        var card = new TodoTile { List = groups, Width = 250, Height = 230 };
+        card.Measure(new(250, 230));
+        card.Arrange(new(0, 0, 250, 230));
+        card.UpdateLayout();
+        var scene = new DrawingVisual();
+        using (var g = scene.RenderOpen())
+        {
+            g.DrawRectangle(new LinearGradientBrush(((SolidColorBrush)Paint.Brush(tones[0].Item1)).Color, ((SolidColorBrush)Paint.Brush(tones[0].Item2)).Color, new Point(0, 1), new Point(1, 0)), null, new(0, 0, 330, 290));
+            g.DrawImage(Render(card, 3), new(40, 30, 250, 230));
+        }
+        var shot = new RenderTargetBitmap(990, 870, 288, 288, PixelFormats.Pbgra32);
+        shot.Render(scene);
+        Save(shot, "categories");
+
         // Sizes and states that are easy to break: smallest cards, long text, weather symbols, tray icons.
         var states = new DrawingVisual();
         using (var g = states.RenderOpen())
         {
-            g.DrawRectangle(Paint.Brush(0x35506a), null, new(0, 0, 1200, 760));
+            g.DrawRectangle(Paint.Brush(0x35506a), null, new(0, 0, 1400, 760));
             var codes = new[] { 0, 1, 3, 45, 51, 61, 71, 95 };
             for (var i = 0; i < codes.Length; i++)
                 foreach (var night in new[] { false, true })
@@ -842,6 +970,15 @@ internal static class Suite
             Add(new TodoTile { List = stress, Mode = 1 }, 184, 124, 250);
             Add(new TodoTile { List = stress }, 164, 82, 250);
             Add(new GardenTile(), 250, 138, 250);
+            var grouped = new TodoList();
+            Group(grouped);
+            grouped.Add("분류 없는 일");
+            x = 1130;
+            Add(new TodoTile { List = grouped }, 240, 290, 130);
+            var tight = new TodoList();
+            tight.Add("다음 주까지 준비할 내용과 일정을 길게 적어 둔 할 일", DateTime.Today.AddDays(-3), tight.AddGroup("아주 긴 분류 이름을 붙인 경우의 모습"));
+            x = 1130;
+            Add(new TodoTile { List = tight }, 146, 121, 435);
             x = 20;
             Add(new ShelfView { Entries = folders, Horizontal = false }, 240, 216, 410);
             Add(new ShelfView(), 252, 96, 410);
@@ -852,7 +989,7 @@ internal static class Suite
                 Add(c, 209, 108, 410);
             }
         }
-        var all = new RenderTargetBitmap(1800, 1140, 144, 144, PixelFormats.Pbgra32);
+        var all = new RenderTargetBitmap(2100, 1140, 144, 144, PixelFormats.Pbgra32);
         all.Render(states);
         Save(all, "states");
     }
