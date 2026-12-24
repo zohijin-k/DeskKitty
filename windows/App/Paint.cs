@@ -110,6 +110,10 @@ internal static class Icon
     public static readonly Geometry Collapse = Shape("M4.5,10.5 H10.5 V4.5 M10.5,10.5 L4,4 M19.5,13.5 H13.5 V19.5 M13.5,13.5 L20,20");
     public static readonly Geometry Enter = Shape("M19.5,5 V11 A3,3 0 0 1 16.5,14 H5 M9,9.6 L4.6,14 L9,18.4");
     public static readonly Geometry Trash = Shape("M4,6.5 H20 M9,6.5 V4.5 A1,1 0 0 1 10,3.5 H14 A1,1 0 0 1 15,4.5 V6.5 M6,6.5 L6.9,19 A1.6,1.6 0 0 0 8.5,20.5 H15.5 A1.6,1.6 0 0 0 17.1,19 L18,6.5 M10,10.5 V16.5 M14,10.5 V16.5");
+    public static readonly Geometry Plus = Shape("M12,4.5 V19.5 M4.5,12 H19.5");
+    public static readonly Geometry More = Shape("M5,10.8 A1.2,1.2 0 1 1 4.99,10.8 Z M12,10.8 A1.2,1.2 0 1 1 11.99,10.8 Z M19,10.8 A1.2,1.2 0 1 1 18.99,10.8 Z");
+    public static readonly Geometry Cat = Shape("M4.2,3.4 C4.2,2.3 5.4,1.8 6.2,2.4 L9.3,4.9 C11,4.5 13,4.5 14.7,4.9 L17.8,2.4 C18.6,1.8 19.8,2.3 19.8,3.4 V9 C21,10.5 21.5,12 21.5,13.6 C21.5,18.4 17.3,21.8 12,21.8 C6.7,21.8 2.5,18.4 2.5,13.6 C2.5,12 3,10.5 4.2,9 Z");
+    private static readonly Geometry Tick = Shape("M7.6,13.3 L10.8,16.4 L16.6,10");
     public static readonly Geometry Branch = Shape("M6,6.4 V17.6 M6,15 C6,10.5 17.5,13.5 17.5,8.6");
 
     private static readonly Geometry CloudShape = Shape("M6.6,19.5 A4.9,4.9 0 0 1 6,9.8 A6.3,6.3 0 0 1 18,9.1 A5.3,5.3 0 0 1 17.6,19.5 Z");
@@ -126,6 +130,13 @@ internal static class Icon
         g.PushTransform(new MatrixTransform(size / 24, 0, 0, size / 24, x - size / 2, y - size / 2));
         g.DrawGeometry(filled ? Paint.Brush(hex, alpha) : null, filled ? null : Paint.Line(hex, alpha, stroke, true), icon);
         g.Pop();
+    }
+
+    /// <summary>The check box of a categorized to-do: a cat face that fills with the category color.</summary>
+    public static void Mark(this DrawingContext g, bool done, int hex, double x, double y, double size)
+    {
+        g.Draw(Cat, x, y, size, true, done ? hex : Paint.White, done ? 1 : 0.26);
+        if (done) g.Draw(Tick, x, y, size, false, 0x1d2133, 1, 2.6);
     }
 
     /// <summary>Weather symbol centered on a point.</summary>

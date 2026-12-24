@@ -141,6 +141,7 @@ public static class DefaultLayout
         Put(Piece.Monitor, new Box(sky.X, top, Math.Clamp(sky.W, 170, 240), 138), new Box(sky.X, top, 146, 98));
         Put(Piece.Terminal, new Box(week.X, top, 380, 178), new Box(week.X, top, 320, 154), new Box(week.X, top, 285, 148));
         Put(Piece.Focus, new Box(week.X, top, 264, 84), new Box(week.X, top, 200, 64));
+        Put(Piece.Today, new Box(week.X, top, 240, 240), new Box(week.X, top, 216, 178), new Box(week.X, top, 184, 124));
         return result;
     }
 

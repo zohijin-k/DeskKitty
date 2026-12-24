@@ -24,9 +24,10 @@ internal sealed partial class Kitty
     private readonly DispatcherTimer settle = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private readonly SystemLoad load = new();
     private readonly TodoList todos = Store.Load<TodoList>("todo.json");
+    private readonly TodoList daily = Store.Load<TodoList>("today.json");
     private readonly IconJournal journal = new(Store.At("icons.json"), FolderAccess.Shared);
     private readonly LayoutEditor editor;
-    private TodoWindow? todoWindow;
+    private TodoWindow? todoWindow, dailyWindow;
     private Tray? tray;
     private DateTime scanDue;
     private bool stopped;
@@ -35,6 +36,7 @@ internal sealed partial class Kitty
     public WeatherTile Weather { get; } = new();
     public CalendarTile Calendar { get; } = new();
     public TodoTile Todo { get; } = new();
+    public TodoTile Today { get; } = new(true);
     public GardenTile Garden { get; } = new();
     public MonitorTile Monitor { get; } = new();
     public FocusView Focus { get; } = new();
@@ -44,6 +46,7 @@ internal sealed partial class Kitty
     public Online Online { get; } = new();
     public LayoutEditor Editor => editor;
     public TodoList Todos => todos;
+    public TodoList Daily => daily;
     public IconJournal Journal => journal;
 
     private static Settings S => Settings.Now;
@@ -55,15 +58,24 @@ internal sealed partial class Kitty
         {
             (Piece.Clock, Clock), (Piece.Weather, Weather), (Piece.Calendar, Calendar), (Piece.Reminders, Todo),
             (Piece.Shelf, Shelf), (Piece.Garden, Garden), (Piece.Monitor, Monitor), (Piece.Focus, Focus),
+            (Piece.Today, Today),
         }) windows[key] = new(key.Label(), view);
         windows[Piece.Terminal] = Terminal.Window;
         editor = new(this);
         Dock = new();
 
-        foreach (var tile in new Tile[] { Clock, Weather, Calendar, Todo, Garden, Monitor, Focus }) tile.Menu = OpenMenu;
+        foreach (var tile in new Tile[] { Clock, Weather, Calendar, Todo, Today, Garden, Monitor, Focus }) tile.Menu = OpenMenu;
         Weather.Clicked = OpenWeather;
         Calendar.Clicked = OpenCalendar;
         Todo.Clicked = OpenTodos;
+        Today.Clicked = () => OpenToday();
+        Today.Adding = g => OpenToday(g);
+        Today.Checked = item =>
+        {
+            item.Done = item.Done is null ? DateTime.Now : null;
+            SaveToday();
+            dailyWindow?.Reload();
+        };
         Garden.Clicked = () => Shell.Open("https://github.com/" + S.GitHubUser);
         Monitor.Clicked = () => Shell.Open(Path.Combine(Environment.SystemDirectory, "taskmgr.exe"));
         Focus.Finished = resting => { if (S.Focus && S.FocusSound) Chime.Play(resting); };
@@ -148,7 +160,9 @@ internal sealed partial class Kitty
         {
             Calendar.Day = now.Date;
             Garden.Today = now.Date;
-            foreach (var tile in new Tile[] { Calendar, Garden, Todo }) tile.InvalidateVisual();
+            foreach (var tile in new Tile[] { Calendar, Garden, Todo, Today }) tile.InvalidateVisual();
+            todoWindow?.Reload();
+            dailyWindow?.Reload();
         }
         ShowLoad();
         if (now >= scanDue && !editor.Active)
@@ -198,6 +212,8 @@ internal sealed partial class Kitty
         Todo.List = todos;
         Todo.Mode = S.TodoMode;
         Todo.InvalidateVisual();
+        Today.List = daily;
+        Today.InvalidateVisual();
         Shelf.Horizontal = DefaultLayout.Horizontal(S.ShelfPlace);
         Shelf.InvalidateVisual();
         SyncIcons();
@@ -232,18 +248,52 @@ internal sealed partial class Kitty
         Shell.Open("ms-actioncenter:"); // The notification center includes the Windows calendar.
     }
 
+    private void SaveTodos()
+    {
+        Store.Save("todo.json", todos);
+        Todo.InvalidateVisual();
+    }
+
+    private void SaveToday()
+    {
+        Store.Save("today.json", daily);
+        Today.InvalidateVisual();
+    }
+
     public void OpenTodos()
     {
-        todoWindow ??= new(todos, () =>
+        todoWindow ??= new(todos, false, SaveTodos, item =>
         {
-            Store.Save("todo.json", todos);
-            Todo.InvalidateVisual();
-        });
+            Transfer(item, todos, daily);
+            SaveToday(); // The destination first, so that nothing is lost if saving is interrupted.
+            SaveTodos();
+            dailyWindow?.Reload();
+        }, () => S.Today);
         todoWindow.Open(windows[Piece.Reminders].Frame);
+    }
+
+    public void OpenToday(TodoGroup? into = null)
+    {
+        dailyWindow ??= new(daily, true, SaveToday, item =>
+        {
+            Transfer(item, daily, todos);
+            SaveTodos();
+            SaveToday();
+            todoWindow?.Reload();
+        }, () => S.Todo);
+        dailyWindow.Open(windows[Piece.Today].Frame, into);
+    }
+
+    private static void Transfer(TodoItem item, TodoList from, TodoList to)
+    {
+        from.Items.Remove(item);
+        item.Group = null;
+        to.Items.Add(item);
     }
 
 #if DESKKITTY_TESTS
     public TodoWindow? TodoWindow => todoWindow;
+    public TodoWindow? DailyWindow => dailyWindow;
 #endif
 
     // Menu
@@ -280,7 +330,8 @@ internal sealed partial class Kitty
         yield return Toggle("플립 시계", S.Clock, v => S.Clock = v);
         yield return Toggle("날씨", S.Weather, v => S.Weather = v);
         yield return Toggle("달력", S.Calendar, v => S.Calendar = v);
-        yield return Toggle("할 일", S.Todo, v => S.Todo = v);
+        yield return Toggle("일정", S.Todo, v => S.Todo = v);
+        yield return Toggle("To do list", S.Today, v => S.Today = v);
         yield return Menus.Item("GitHub 잔디", () =>
         {
             if (!S.Garden && S.GitHubUser.Length == 0) ChooseGitHub();
@@ -308,7 +359,12 @@ internal sealed partial class Kitty
     {
         yield return Menus.Group("날씨 지역", Cities());
         yield return Menus.Item(S.GitHubUser.Length == 0 ? "GitHub 사용자 이름…" : $"GitHub · @{S.GitHubUser}…", ChooseGitHub);
-        yield return Menus.Group("할 일 미리보기", TodoList.Modes.Select((name, i) => (object)Menus.Item(name, () => Change(() => S.TodoMode = i), S.TodoMode == i)));
+        yield return Menus.Group("일정 미리보기", TodoList.Modes.Select((name, i) => (object)Menus.Item(name, () => Change(() => S.TodoMode = i), S.TodoMode == i)));
+        if (S.Today) yield return Menus.Item("To do list 분류 추가…", () =>
+        {
+            OpenToday();
+            dailyWindow!.NewGroup();
+        });
         yield return Menus.Item("포모도로 알림음", () =>
         {
             Change(() => S.FocusSound = !S.FocusSound);
@@ -344,7 +400,7 @@ internal sealed partial class Kitty
             editor.Preset(Piece.Clock, new(Math.Ceiling(4.18 * n), Math.Ceiling(2.16 * n)));
             S.ClockPercent = n;
         }), S.ClockPercent == n)));
-        string[] names = ["날씨", "달력", "할 일"], sizes = ["작게", "중간", "크게"];
+        string[] names = ["날씨", "달력", "일정"], sizes = ["작게", "중간", "크게"];
         yield return Menus.Group("위젯별 크기", names.Select((name, i) => (object)Menus.Group(name, CardSizes.Options[i].Select((size, n) =>
             (object)Menus.Item($"{sizes[n]}   {size.W} × {size.H}", () => Change(() =>
             {

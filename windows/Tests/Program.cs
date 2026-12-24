@@ -40,6 +40,7 @@ internal static class Program
         Graph();
         Forecast();
         Todos();
+        TodoGroups();
         Journal();
         Output();
         Memory();
@@ -307,6 +308,48 @@ internal static class Program
         Require(TodoList.Limit(0, 900) == 0 && TodoList.Limit(1, 900) == 0 && TodoList.Limit(3, 900) == 3);
         Require(TodoList.Limit(5, 100) == 3 && TodoList.Limit(6, 178) == 7);
         Console.WriteLine("PASS to-do order, due dates, saving and preview limits");
+    }
+
+    private static void TodoGroups()
+    {
+        var today = new DateTime(2026, 12, 24);
+        // Lists saved before categories existed, and damaged ones.
+        foreach (var json in new[] { "{\"Items\":[{\"Title\":\"장보기\"}]}", "{\"Items\":[{\"Title\":\"장보기\"}],\"Groups\":null}" })
+        {
+            var old = System.Text.Json.JsonSerializer.Deserialize<TodoList>(json)!;
+            Require(!old.Grouped && old.Open.Single().Title == "장보기" && old.Today(today).Single().Group is null);
+        }
+        var list = new TodoList();
+        Require(list.Today(today).Count == 0);
+        var loose = list.Add("분류 없는 일")!;
+        var study = list.AddGroup("  학교\n공부 ")!;
+        var dive = list.AddGroup("다이빙")!;
+        Require(study.Name == "학교 공부" && study.Color != dive.Color && list.AddGroup("다이빙") is null && list.AddGroup(" ") is null);
+        Require(TodoList.GroupName(new string('가', 50)).Length == TodoList.GroupNameLength);
+        var first = list.Add("과제 제출", null, study)!;
+        var second = list.Add("일지 제출", null, study)!;
+        var third = list.Add("발표", today, study)!;
+        var sections = list.Today(today);
+        Require(sections.Select(s => s.Group).SequenceEqual([study, dive, null]) && sections[1].Items.Count == 0 && sections[2].Items.Single() == loose);
+        Require(sections[0].Items.SequenceEqual([first, second, third]));
+        // Finished items keep their place today and leave tomorrow. The rest stays.
+        first.Done = today.AddHours(23.9);
+        Require(list.Today(today)[0].Items.SequenceEqual([first, second, third]) && list.FinishedBefore(today).Count == 0);
+        Require(list.Today(today.AddDays(1))[0].Items.SequenceEqual([second, third]) && list.FinishedBefore(today.AddDays(1)).Single() == first);
+        Require(list.Open.Count == 3);
+        list.MoveGroup(study, 1);
+        list.MoveGroup(study, 1);
+        Require(list.Groups.SequenceEqual([dive, study]));
+        list = Copy(list);
+        study = list.Groups[1];
+        Require(study.Name == "학교 공부" && list.Today(today)[1].Items.Count == 3 && list.GroupOf(list.Items[1]) == study);
+        list.RemoveGroup(study);
+        Require(list.Items.Count == 4 && list.Today(today)[^1] is { Group: null, Items.Count: 4 });
+        list.Items[0].Group = Guid.NewGuid();
+        Require(list.Today(today)[^1].Items.Count == 4);
+        for (var i = 0; i < 6; i++) list.AddGroup($"{i}");
+        Require(list.Groups.Select(g => g.Color).Distinct().Count() == 7);
+        Console.WriteLine("PASS to-do categories, the end of the day and older files");
     }
 
     private sealed class FakeFolders : IFolderAccess

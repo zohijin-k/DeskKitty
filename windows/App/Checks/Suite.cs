@@ -81,6 +81,8 @@ internal static class Suite
                 Step("weather, calendar and to-dos separately", () => Separately(kitty));
                 Step("windows stay between the desktop and applications", () => WithApplication(w => Layers(kitty, w)));
                 Step("mouse and keyboard", () => WithApplication(w => Hands(kitty, w)));
+                Step("to-do categories", () => Categories(kitty));
+                Step("categories with a real mouse", () => WithApplication(w => CategoryHands(kitty, w)));
                 Step("terminal", () => Terminal(kitty));
                 Step("folders", () => Folders(kitty));
                 Step("layout editor", () => Editing(kitty));
@@ -170,12 +172,12 @@ internal static class Suite
             menu.Items.OfType<MenuItem>().First(i => (string)i.Header == name).RaiseEvent(new(MenuItem.ClickEvent));
             Wait(0.3);
         }
-        (string Name, Piece Key)[] cards = [("날씨", Piece.Weather), ("달력", Piece.Calendar), ("할 일", Piece.Reminders)];
+        (string Name, Piece Key)[] cards = [("날씨", Piece.Weather), ("달력", Piece.Calendar), ("일정", Piece.Reminders)];
         var before = kitty.Frames;
         foreach (var (name, key) in cards)
         {
             Flip(name);
-            foreach (var k in Pieces.All) Check(kitty.Window(k).IsVisible == (k != key), $"{name} off: {k}");
+            foreach (var k in Pieces.All) Check(kitty.Window(k).IsVisible == (k != key && k != Piece.Today), $"{name} off: {k}");
             if (Displays.Primary.Work.W >= 1900)
                 foreach (var k in Pieces.All.Where(k => k != key)) Check(kitty.Frames[k] == before[k], $"{name} off: {k} moved from {before[k]} to {kitty.Frames[k]}");
             if (key == Piece.Weather) Screen("02-without-weather");
@@ -648,6 +650,164 @@ internal static class Suite
         dock.Enable(true);
     }
 
+    /// <summary>Adds sample categories.</summary>
+    private static TodoGroup Group(TodoList list)
+    {
+        var study = list.AddGroup("학교 공부")!;
+        var moss = list.AddGroup("식물 관찰")!;
+        list.AddGroup("수영");
+        list.Add("과학사 책 읽기", null, study);
+        list.Add("발표 자료 만들기", null, study);
+        list.Add("이끼 사진 정리", null, moss)!.Done = DateTime.Now;
+        list.Add("관찰 일지 쓰기", null, moss);
+        return study;
+    }
+
+    private static void Tap(Tile tile, Rect at)
+    {
+        // Same path as a click without moving the real pointer.
+        typeof(Tile).GetMethod("OnClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(tile, [new Point(at.X + at.Width / 2, at.Y + at.Height / 2)]);
+    }
+
+    private static void Categories(Kitty kitty)
+    {
+        var list = kitty.Daily;
+        var general = kitty.Todos.Open.Count;
+        var before = kitty.Frames;
+        Check(!kitty.Window(Piece.Today).IsVisible, "today's list starts switched off");
+        var toggles = kitty.MenuItems().OfType<MenuItem>().First(i => (string)i.Header == "위젯 켜고 끄기");
+        toggles.Items.OfType<MenuItem>().First(i => (string)i.Header == "To do list").RaiseEvent(new(MenuItem.ClickEvent));
+        Wait(0.5);
+        Check(kitty.Window(Piece.Today).IsVisible && kitty.Window(Piece.Reminders).IsVisible, "both lists are visible");
+        foreach (var k in Pieces.All.Where(k => k != Piece.Today)) Check(kitty.Frames[k] == before[k], $"{k} stays in place");
+        Placed(kitty);
+        Screen("15-today-empty");
+        var study = Group(list);
+        for (var i = 0; i < 12; i++) list.Add($"예시 {i + 1}", null, study);
+        kitty.Today.InvalidateVisual();
+        Wait(0.4);
+        Check(kitty.Today.Scrolls, "a long list scrolls");
+        list.Items.RemoveAll(i => i.Title.StartsWith("예시"));
+        kitty.Today.InvalidateVisual();
+        Wait(0.3);
+        var item = list.Today(DateTime.Today)[0].Items[0];
+        Check(kitty.Today.Spot(item) is not null && kitty.Today.Spot(study) is not null, "check box and plus button");
+        Tap(kitty.Today, kitty.Today.Spot(item)!.Value);
+        Wait(0.3);
+        Check(item.Done?.Date == DateTime.Today && kitty.Today.Spot(item) is not null, "checked on the widget and still shown");
+        Check(File.ReadAllText(Store.At("today.json")).Contains("학교 공부") && !(File.Exists(Store.At("todo.json")) && File.ReadAllText(Store.At("todo.json")).Contains("학교 공부")), "saved apart from the general list");
+        Tap(kitty.Today, kitty.Today.Spot(item)!.Value);
+        Check(item.Done is null, "unchecked again");
+        Tap(kitty.Today, kitty.Today.Spot(study)!.Value);
+        Wait(0.6);
+        Check(kitty.DailyWindow is { IsVisible: true }, "plus opens the window");
+        kitty.DailyWindow!.Add("도서관 가기");
+        Check(list.Items[^1] is { Title: "도서관 가기" } added && added.Group == study.Id, "added to that category");
+        Check(kitty.Todos.Open.Count == general && !kitty.Todos.Grouped, "the general list is unchanged");
+        Wait(0.4);
+        Screen("15-today");
+        OnSheet = s => s.Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            Wait(0.4);
+            s.Accept.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); // Empty name: stays open.
+            Check(s.IsVisible, "an empty name is refused");
+            Screen("16-new-category");
+            s.Cancel!.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        });
+        kitty.DailyWindow.NewGroup();
+        OnSheet = null;
+        Check(list.Groups.Count == 3);
+
+        // Move an item to the general list and back through the real menus.
+        var moving = list.Items[^1];
+        Choose(kitty.DailyWindow, "도서관 가기 옮기기", "‘일정’으로 옮기기");
+        Check(kitty.Todos.Items.Contains(moving) && !list.Items.Contains(moving) && moving.Group is null, "moved to the general list");
+        kitty.DailyWindow.Hide();
+        kitty.OpenTodos();
+        Wait(0.5);
+        Screen("16-general");
+        Choose(kitty.TodoWindow!, "도서관 가기 날짜와 옮기기", "‘To do list’로 옮기기");
+        Check(!kitty.Todos.Items.Contains(moving) && list.Items.Contains(moving), "and back to today");
+        Check(File.ReadAllText(Store.At("today.json")).Contains("도서관 가기") && !File.ReadAllText(Store.At("todo.json")).Contains("도서관 가기"), "both files are saved");
+        kitty.TodoWindow!.Hide();
+        kitty.Apply();
+    }
+
+    private static void Choose(DependencyObject window, string button, string item)
+    {
+        IEnumerable<Button> Buttons(DependencyObject from)
+        {
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(from); i++)
+            {
+                var child = VisualTreeHelper.GetChild(from, i);
+                if (child is Button b) yield return b;
+                foreach (var inner in Buttons(child)) yield return inner;
+            }
+        }
+        var found = Buttons(window).FirstOrDefault(b => System.Windows.Automation.AutomationProperties.GetName(b) == button);
+        Check(found is not null, $"button {button}");
+        found?.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Wait(0.3);
+        var choice = Menu?.Items.OfType<MenuItem>().FirstOrDefault(i => (string)i.Header == item);
+        Check(choice is not null, $"menu item {item}");
+        choice?.RaiseEvent(new(MenuItem.ClickEvent));
+        if (Menu is not null) Menu.IsOpen = false;
+        Wait(0.4);
+    }
+
+    private static void CategoryHands(Kitty kitty, nint window)
+    {
+        var list = kitty.Daily;
+        var study = list.Groups[0];
+        for (var i = 0; i < 12; i++) list.Add($"예시 {i + 1}", null, list.Groups[2]);
+        kitty.Today.InvalidateVisual();
+        Native.SetWindowPos(window, 0, 60, 640, 700, 360, 0x40);
+        Wait(0.5);
+        var item = list.Today(DateTime.Today)[0].Items[0];
+        Native.POINT Spot(object key)
+        {
+            var r = kitty.Today.Spot(key)!.Value;
+            return Pixel(kitty.Today, r.X + r.Width / 2, r.Y + r.Height / 2);
+        }
+        if (At(Spot(item)) != kitty.Window(Piece.Today).Handle)
+        {
+            Say($"  not checked: {ClassOf(At(Spot(item)))} covers the widget");
+            Check(ClassOf(At(Spot(item))) == "Windows.UI.Core.CoreWindow", "today's list can be clicked");
+        }
+        else
+        {
+            Click(Spot(item));
+            Check(item.Done is not null, "a click checks the item");
+            Check(kitty.DailyWindow is not { IsVisible: true }, "without opening the window");
+            var before = kitty.Today.Spot(item);
+            mouse_event(0x800, 0, 0, unchecked((uint)-120), 0);
+            Wait(0.4);
+            Check(kitty.Today.Spot(item) != before, "the wheel scrolls the card");
+            mouse_event(0x800, 0, 0, 240, 0);
+            Wait(0.4);
+            Check(kitty.Today.Spot(item) == before, "and scrolls back");
+            Click(Spot(study));
+            Write("새 과제");
+            Key(0x0D);
+            Check(list.Items[^1].Title == "새 과제" && list.Items[^1].Group == study.Id, "typed into the chosen category");
+            list.Items.RemoveAll(i => i.Title.StartsWith("예시"));
+            kitty.DailyWindow!.Reload();
+            kitty.Today.InvalidateVisual();
+            Wait(0.3);
+            Screen("17-today-typed");
+            Key(0x1B);
+            Check(kitty.DailyWindow is { IsVisible: false }, "Esc closes the window");
+            Under(kitty, 0, "after using categories");
+        }
+        list.Items.Clear();
+        list.Groups.Clear();
+        Settings.Now.Today = false;
+        kitty.Apply();
+        Wait(0.3);
+        Check(!kitty.Window(Piece.Today).IsVisible, "switched off again");
+    }
+
     private static void MenusAndDialogs(Kitty kitty)
     {
         var menu = Menus.Open(kitty.MenuItems());
@@ -768,14 +928,17 @@ internal static class Suite
         load.Show(24, 40, new(16 * gb, 7 * gb, 12 * gb, 24 * gb, false));
         var todos = new TodoList();
         for (var i = 0; i < Samples.Titles.Length; i++) todos.Add(Samples.Titles[i], i == 0 ? DateTime.Today : null)!.Created = day.AddMinutes(-i);
+        var groups = new TodoList();
+        Group(groups);
         ShelfEntry[] folders = [.. new[] { "여행 사진", "드로잉", "독서 노트" }.Select(n => new ShelfEntry(new(), n))];
         (string, string, FrameworkElement, double, double, int)[] items =
         [
             ("clock", "플립 시계", clock, 334, 173, 0), ("calendar", "달력", new CalendarTile { Day = day }, 344, 90, 1),
-            ("weather", "날씨", new WeatherTile { Weather = Samples.Weather }, 230, 116, 2), ("todo", "할 일", new TodoTile { List = todos }, 280, 160, 2),
+            ("weather", "날씨", new WeatherTile { Weather = Samples.Weather }, 230, 116, 2), ("todo", "일정", new TodoTile { List = todos }, 280, 160, 2),
             ("github", "GitHub 잔디", new GardenTile { Garden = Samples.Garden(day), Today = day }, 340, 146, 0),
             ("monitor", "시스템 모니터", new MonitorTile { Load = load }, 300, 150, 1),
             ("folders", "폴더 보관함", new ShelfView { Entries = folders }, 370, 96, 1), ("focus", "포모도로", new FocusView(), 320, 102, 1),
+            ("today", "To do list", new TodoTile(true) { List = groups }, 270, 218, 2),
         ];
         (int, int)[] tones = [(0x1c3350, 0x9ab596), (0x24395a, 0xa29dc8), (0x272846, 0xc08a7e)];
         var sheet = new DrawingVisual();
@@ -791,7 +954,7 @@ internal static class Suite
                 view.Measure(new(vw, vh));
                 view.Arrange(new(0, 0, vw, vh));
                 view.UpdateLayout();
-                var x = 20 + i % 3 * (w + 20) + (i >= 6 ? (w + 20) / 2 : 0);
+                var x = 20 + i % 3 * (w + 20);
                 var y = 20 + i / 3 * step;
                 var fill = new LinearGradientBrush(((SolidColorBrush)Paint.Brush(tones[tone].Item1)).Color, ((SolidColorBrush)Paint.Brush(tones[tone].Item2)).Color, new Point(0, 1), new Point(1, 0));
                 g.DrawRoundedRectangle(fill, null, new(x, y, w, h), 14, 14);
@@ -803,11 +966,25 @@ internal static class Suite
         image.Render(sheet);
         Save(image, "gallery");
 
+        var card = new TodoTile(true) { List = groups, Width = 250, Height = 230 };
+        card.Measure(new(250, 230));
+        card.Arrange(new(0, 0, 250, 230));
+        card.UpdateLayout();
+        var scene = new DrawingVisual();
+        using (var g = scene.RenderOpen())
+        {
+            g.DrawRectangle(new LinearGradientBrush(((SolidColorBrush)Paint.Brush(tones[0].Item1)).Color, ((SolidColorBrush)Paint.Brush(tones[0].Item2)).Color, new Point(0, 1), new Point(1, 0)), null, new(0, 0, 330, 290));
+            g.DrawImage(Render(card, 3), new(40, 30, 250, 230));
+        }
+        var shot = new RenderTargetBitmap(990, 870, 288, 288, PixelFormats.Pbgra32);
+        shot.Render(scene);
+        Save(shot, "categories");
+
         // Sizes and states that are easy to break: smallest cards, long text, weather symbols, tray icons.
         var states = new DrawingVisual();
         using (var g = states.RenderOpen())
         {
-            g.DrawRectangle(Paint.Brush(0x35506a), null, new(0, 0, 1200, 760));
+            g.DrawRectangle(Paint.Brush(0x35506a), null, new(0, 0, 1600, 760));
             var codes = new[] { 0, 1, 3, 45, 51, 61, 71, 95 };
             for (var i = 0; i < codes.Length; i++)
                 foreach (var night in new[] { false, true })
@@ -842,6 +1019,19 @@ internal static class Suite
             Add(new TodoTile { List = stress, Mode = 1 }, 184, 124, 250);
             Add(new TodoTile { List = stress }, 164, 82, 250);
             Add(new GardenTile(), 250, 138, 250);
+            var grouped = new TodoList();
+            Group(grouped);
+            grouped.Add("분류 없는 일");
+            x = 1230;
+            Add(new TodoTile(true) { List = grouped }, 240, 290, 130);
+            var tight = new TodoList();
+            tight.Add("다음 주까지 준비할 내용과 일정을 길게 적어 둔 할 일", DateTime.Today.AddDays(-3), tight.AddGroup("아주 긴 분류 이름을 붙인 경우의 모습"));
+            x = 1230;
+            Add(new TodoTile(true) { List = tight }, 160, 121, 435);
+            Add(new TodoTile(true), 160, 121, 435);
+            x = 1230;
+            tight.Groups.Clear();
+            Add(new TodoTile(true) { List = tight }, 160, 121, 570);
             x = 20;
             Add(new ShelfView { Entries = folders, Horizontal = false }, 240, 216, 410);
             Add(new ShelfView(), 252, 96, 410);
@@ -852,7 +1042,7 @@ internal static class Suite
                 Add(c, 209, 108, 410);
             }
         }
-        var all = new RenderTargetBitmap(1800, 1140, 144, 144, PixelFormats.Pbgra32);
+        var all = new RenderTargetBitmap(2400, 1140, 144, 144, PixelFormats.Pbgra32);
         all.Render(states);
         Save(all, "states");
     }
