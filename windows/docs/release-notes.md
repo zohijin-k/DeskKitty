@@ -1,6 +1,10 @@
-DeskKitty를 Windows에서 쓰는 세 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/zohijin-k/DeskKitty/releases/latest)에 있습니다.
+DeskKitty를 Windows에서 쓰는 네 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/zohijin-k/DeskKitty/releases/latest)에 있습니다.
 
 ## 바뀐 점
+
+**체크박스가 잘 보이게 고쳤습니다.** ‘To do list’에서 체크하기 전의 고양이 얼굴이 흐려서 체크박스인지 알기 어려웠습니다. 이제 흰 테두리가 있는 빈 칸으로 보이고, 누르면 분류 색으로 채워지면서 ✓가 생깁니다.
+
+## 미리보기 3에서 바뀐 점
 
 - **오늘 할 일을 체크하는 ‘To do list’ 위젯이 생겼습니다.** 메뉴 → **위젯 켜고 끄기 → To do list**에서 켜세요. 처음에는 꺼져 있습니다.
 - ‘학교 공부’, ‘운동’처럼 색이 다른 분류를 만들고, 분류 이름 옆의 **＋**로 바로 추가합니다.
