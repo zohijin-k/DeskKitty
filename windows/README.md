@@ -8,6 +8,8 @@ DeskKitty의 위젯 9개와 보조 Dock을 Windows에서 쓰는 앱입니다. �
 
 ## 설치
 
+GitHub를 써 본 적이 없다면 [쉬운 설치 가이드](../docs/EASY-INSTALL.md#windows에-설치하기)가 더 편합니다.
+
 **Windows 11, 64비트**를 권장합니다. Windows 10은 2004 버전부터 설치할 수 있지만 테스트하지 않았습니다.
 
 1. [릴리스 목록](https://github.com/zohijin-k/DeskKitty/releases)에서 이름에 **Windows**가 들어간 항목을 엽니다.

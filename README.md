@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/icon.png" width="108" alt="DeskKitty 고양이 두 마리"></p>
 <h1 align="center">DeskKitty</h1>
 <p align="center"><strong>바탕화면 위젯과 보조 Dock · macOS 14+ (Apple Silicon) · Windows 11 (미리보기) · 한국어 UI</strong></p>
-<p align="center"><strong><a href="https://github.com/zohijin-k/DeskKitty/releases/latest/download/DeskKitty.zip">Mac용 받기</a></strong> · <strong><a href="https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.2/DeskKitty-Windows-Setup.exe">Windows용 받기 (미리보기)</a></strong><br>받은 뒤에는 <a href="#zip으로-설치">Mac 설치 방법</a> 또는 <a href="#windows-미리보기">Windows 설치 방법</a>을 따라 하세요.</p>
+<p align="center"><strong><a href="https://github.com/zohijin-k/DeskKitty/releases/latest/download/DeskKitty.zip">Mac용 받기</a></strong> · <strong><a href="https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.2/DeskKitty-Windows-Setup.exe">Windows용 받기 (미리보기)</a></strong><br>받은 뒤에는 <a href="#zip으로-설치">Mac 설치 방법</a> 또는 <a href="#windows-미리보기">Windows 설치 방법</a>을 따라 하세요.<br><strong>GitHub나 터미널을 써 본 적이 없다면 <a href="docs/EASY-INSTALL.md">쉬운 설치 가이드</a>를 보세요.</strong></p>
 <p align="center"><a href="https://github.com/zohijin-k/DeskKitty/releases">릴리스</a> · <a href="#위젯-한눈에-보기">위젯</a> · <a href="#설치">설치</a> · <a href="#배치-예시">배치 예시</a> · <a href="#실행이-차단될-때">실행 문제</a> · <a href="docs/DEVELOPMENT.md">개발 가이드</a> · <a href="LICENSE">MIT</a></p>
 
 ## 위젯 한눈에 보기

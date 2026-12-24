@@ -1,7 +1,7 @@
 name: Windows
 on:
   push:
-    branches: [main, windows]
+    branches: [main]
     tags: ["v*-windows.*"]
     paths: ["windows/**", ".github/workflows/windows.yml"]
   pull_request:
