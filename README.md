@@ -1,6 +1,6 @@
-<img src="docs/icon.png" width="96" alt="DeskKitty 고양이 두 마리">
+<p align="center"><img src="docs/icon.png" width="96" alt="DeskKitty 고양이 두 마리"></p>
 
-# DeskKitty
+<h1 align="center">DeskKitty</h1>
 
 바탕화면에 시계, 달력, 날씨, 할 일을 띄워 두는 무료 위젯 앱입니다. 마음에 드는 위젯만 골라 켜고, 원하는 자리에 원하는 크기로 놓을 수 있습니다. 회원 가입은 필요 없습니다.
 
