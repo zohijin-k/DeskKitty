@@ -21,6 +21,7 @@ namespace DeskKitty.Checks;
 internal static class Suite
 {
     public static Action<Sheet>? OnSheet;
+    public static Action<GroupSheet>? OnGroup;
     public static ContextMenu? Menu;
     private static string output = "";
     private static int failures;
@@ -707,17 +708,7 @@ internal static class Suite
         Check(kitty.Todos.Open.Count == general && !kitty.Todos.Grouped, "the general list is unchanged");
         Wait(0.4);
         Screen("15-today");
-        OnSheet = s => s.Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
-        {
-            Wait(0.4);
-            s.Accept.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); // Empty name: stays open.
-            Check(s.IsVisible, "an empty name is refused");
-            Screen("16-new-category");
-            s.Cancel!.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        });
-        kitty.DailyWindow.NewGroup();
-        OnSheet = null;
-        Check(list.Groups.Count == 3);
+        CategorySheet(kitty);
 
         // Move an item to the general list and back through the real menus.
         var moving = list.Items[^1];
@@ -732,6 +723,64 @@ internal static class Suite
         Check(File.ReadAllText(Store.At("today.json")).Contains("도서관 가기") && !File.ReadAllText(Store.At("todo.json")).Contains("도서관 가기"), "both files are saved");
         kitty.TodoWindow!.Hide();
         kitty.Apply();
+    }
+
+    /// <summary>Blank and repeated names, a chosen color, cancel and renaming.</summary>
+    private static void CategorySheet(Kitty kitty)
+    {
+        var list = kitty.Daily;
+        var window = kitty.DailyWindow!;
+        static void Press(Button b) => b.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        var shown = 0;
+        void Answer(Action<GroupSheet> steps) => OnGroup = s => s.Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            shown++;
+            Wait(0.4);
+            try { steps(s); }
+            finally { if (s.IsVisible) Press(s.Cancel); }
+        });
+        Answer(s =>
+        {
+            Check(s.Input.IsKeyboardFocusWithin && !s.Accept.IsEnabled && s.Tint == 0xc9b3ff, "starts empty with an unused color");
+            Check(Math.Abs(s.CaretGap) < 2, $"the caret starts at the hint, {s.CaretGap:0.0}");
+            Press(s.Accept);
+            Check(s.IsVisible, "an empty name is refused");
+            Screen("16-new-category");
+            s.Input.Text = " 수영 ";
+            Press(s.Accept);
+            Check(s.IsVisible && !s.Accept.IsEnabled && s.Warning.Length > 0, "a repeated name is refused");
+            Wait(0.2);
+            Screen("16-new-category-repeated");
+        });
+        window.NewGroup();
+        Check(list.Groups.Count == 3, "cancel adds nothing");
+        Answer(s =>
+        {
+            s.Input.Text = "장보기";
+            s.Input.CaretIndex = 3;
+            s.Swatches[4].IsChecked = true;
+            Check(s.Swatches.Count(w => w.IsChecked == true) == 1 && s.Accept.IsEnabled && s.Warning.Length == 0, "one color is chosen");
+            Wait(0.2);
+            Screen("16-new-category-typed");
+            Press(s.Accept);
+        });
+        window.NewGroup();
+        Check(list.Groups is [.., { Name: "장보기", Color: 0xffdf92 }] && list.Groups.Count == 4, "added with its color");
+        var group = list.Groups[^1];
+        Answer(s =>
+        {
+            Check(s.Input.Text == "장보기" && s.Tint == 0xffdf92 && s.Accept.IsEnabled, "shows the current name and color");
+            s.Input.Text = "마트 가기";
+            s.Swatches[6].IsChecked = true;
+            Press(s.Accept);
+        });
+        Choose(window, "장보기 분류 설정", "이름과 색 바꾸기…");
+        Wait(0.4);
+        Check(group.Name == "마트 가기" && group.Color == 0xa9ecdd && File.ReadAllText(Store.At("today.json")).Contains("마트 가기"), "renamed and saved");
+        Check(shown == 3 && window.IsVisible && window.Content is Decorator { Child.Opacity: 1 }, "the window is back to normal");
+        OnGroup = null;
+        list.RemoveGroup(group);
+        window.Reload();
     }
 
     private static void Choose(DependencyObject window, string button, string item)

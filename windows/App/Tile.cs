@@ -223,7 +223,7 @@ internal sealed class TodoTile(bool daily = false) : Tile(daily ? "To do list" :
             {
                 mid = y + ItemRow / 2;
                 var done = item.Done is not null;
-                g.Mark(done, tint, 23, mid, 15);
+                g.Mark(done, tint, 23, mid, 17);
                 Spot(item, new(10, y, 27, ItemRow));
                 g.Label(item.Title, 37, mid, 12, FontWeights.Medium, alpha: done ? 0.55 : 1, max: Math.Max(20, w - 37 - 15));
                 y += ItemRow;
