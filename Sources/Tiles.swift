@@ -210,7 +210,7 @@ final class TileContent: NSView {
                 let x = rule + 10 + (Double(i) + 0.5) * step
                 let dow = c.component(.weekday, from: d) - 1
                 if i == 0 {
-                    pill(R(x: x - 11, y: mid - offset - 11, width: 22, height: 22), 11, color(0xffffff, 0.29))
+                    CatMark.head(at: P(x: x, y: mid - offset), height: 25, color(0xffffff, 0.29))
                 }
                 text(dayNames[dow], x, mid + offset, 11, .medium, 0.86)
                 text("\(c.component(.day,from:d))", x, mid - offset, 13, i == 0 ? .bold : .semibold)

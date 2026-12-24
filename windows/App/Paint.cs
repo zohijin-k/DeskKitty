@@ -144,6 +144,13 @@ internal static class Icon
         else g.Draw(Cat, x, y, size, false, Paint.White, 0.95, 2.2);
     }
 
+    /// <summary>How far down the middle of the face is in a frame that just holds the head with its ears.</summary>
+    public const double FaceLevel = 0.58;
+
+    /// <summary>A plain cat head in place of a circle, centered on the face and measured with the ears.</summary>
+    public static void Head(this DrawingContext g, double x, double y, double height, double alpha) =>
+        g.Draw(Cat, x, y - height * 0.07, height * 1.2, true, Paint.White, alpha);
+
     /// <summary>Weather symbol centered on a point.</summary>
     public static void Weather(this DrawingContext g, Sky sky, bool day, double x, double y, double size)
     {

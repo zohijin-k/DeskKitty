@@ -114,7 +114,7 @@ internal sealed class CalendarTile() : Tile("달력")
             {
                 var d = Day.AddDays(i);
                 var x = rule + 8 + (i + 0.5) * step;
-                if (i == 0) g.DrawEllipse(Paint.Brush(Paint.White, 0.29), null, new(x, mid + offset), 11, 11);
+                if (i == 0) g.Head(x, mid + offset, 25, 0.29);
                 Center(Days[(int)d.DayOfWeek], x, mid - offset, 11, FontWeights.Medium, 0.86);
                 Center($"{d.Day}", x, mid + offset, 13, i == 0 ? FontWeights.Bold : FontWeights.SemiBold);
             }
