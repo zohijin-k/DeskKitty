@@ -324,6 +324,8 @@ internal static class Program
         var loose = list.Add("분류 없는 일")!;
         var study = list.AddGroup("  학교\n공부 ")!;
         var dive = list.AddGroup("다이빙")!;
+        Require(list.GroupProblem("다이빙") is not null && list.GroupProblem("다이빙", dive) is null && list.GroupProblem(" ") is not null);
+        Require(list.NextColor() == TodoList.Palette[2].Color);
         Require(study.Name == "학교 공부" && study.Color != dive.Color && list.AddGroup("다이빙") is null && list.AddGroup(" ") is null);
         Require(TodoList.GroupName(new string('가', 50)).Length == TodoList.GroupNameLength);
         var first = list.Add("과제 제출", null, study)!;

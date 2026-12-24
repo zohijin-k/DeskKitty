@@ -64,13 +64,22 @@ public sealed class TodoList
 
     public List<TodoItem> FinishedBefore(DateTime today) => [.. Finished.Where(i => i.Done < today.Date)];
 
-    /// <summary>Returns null for an empty name or one that is already used.</summary>
-    public TodoGroup? AddGroup(string name)
+    /// <summary>The first of the least used colors.</summary>
+    public int NextColor() => Palette.Select(p => p.Color).OrderBy(c => groups.Count(g => g.Color == c)).First();
+
+    /// <summary>Null when the name can be used. Pass the category that is being renamed.</summary>
+    public string? GroupProblem(string name, TodoGroup? self = null)
     {
         var text = GroupName(name);
-        if (text.Length == 0 || groups.Exists(g => g.Name == text)) return null;
-        var color = Palette.Select(p => p.Color).OrderBy(c => groups.Count(g => g.Color == c)).First();
-        var group = new TodoGroup { Name = text, Color = color };
+        if (text.Length == 0) return "분류 이름을 입력해 주세요.";
+        return groups.Exists(g => g != self && g.Name == text) ? "같은 이름의 분류가 있습니다." : null;
+    }
+
+    /// <summary>Returns null for an empty name or one that is already used.</summary>
+    public TodoGroup? AddGroup(string name, int? color = null)
+    {
+        if (GroupProblem(name) is not null) return null;
+        var group = new TodoGroup { Name = GroupName(name), Color = color ?? NextColor() };
         groups.Add(group);
         return group;
     }
