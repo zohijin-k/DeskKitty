@@ -1,7 +1,14 @@
 import Cocoa
 
 var cornerGrid: Bool { prefs.bool(forKey: "cornerGrid") }
-var cardsOn: Bool { prefs.bool(forKey: "showCards") }
+/// Weather, calendar and reminders, in card order. Their shared space stays reserved while any of
+/// them is visible, so hiding one card never moves the others.
+let cardKeys = ["weatherOn", "calendarOn", "remindersOn"]
+/// Up to 1.4.0 one switch controlled all three cards. Its last value becomes their default.
+func cardDefaults(_ grouped: Any?) -> [String: Any] {
+    Dictionary(uniqueKeysWithValues: cardKeys.map { ($0, (grouped as? Bool) ?? true) })
+}
+var cardsOn: Bool { cardKeys.contains { prefs.bool(forKey: $0) } }
 var gridRowHeight: CGFloat {
     cornerGrid && cardsOn ? 24 + max(CardLayout.size(0).height, CardLayout.size(1).height) : 0
 }

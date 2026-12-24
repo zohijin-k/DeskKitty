@@ -30,7 +30,7 @@ final class ReminderFeed: NSObject {
     func refresh(_ force: Bool = false) {
         if testing { return }
         let mode = prefs.integer(forKey: "reminderDisplay")
-        let on = prefs.bool(forKey: "showCards") && mode > 0
+        let on = prefs.bool(forKey: cardKeys[2]) && mode > 0
         if !on || mode != lastMode {
             if card?.count != nil { show(nil) }
             lastMode = mode
@@ -65,7 +65,7 @@ final class ReminderFeed: NSObject {
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.pending = false
-                guard prefs.integer(forKey: "reminderDisplay") == mode, prefs.bool(forKey: "showCards"),
+                guard prefs.integer(forKey: "reminderDisplay") == mode, prefs.bool(forKey: cardKeys[2]),
                     self.authorized
                 else {
                     self.show(nil)

@@ -106,7 +106,8 @@ extension DeskApp {
 
     private func configureWidgets(_ menu: NSMenu) {
         for (name, key) in [
-            ("플립 시계", "clock"), ("날씨 · 달력 · 미리 알림", "showCards"),
+            ("플립 시계", "clock"), ("날씨", cardKeys[0]), ("달력", cardKeys[1]),
+            ("미리 알림", cardKeys[2]),
             ("GitHub 잔디", "gardenOn"), ("시스템 모니터", "monitorOn"),
             ("터미널", "terminalOn"), ("포모도로", "focusOn"), ("폴더 보관함", "shelf"),
             ("왼쪽 보조 Dock", "dock"),

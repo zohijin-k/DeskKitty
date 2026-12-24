@@ -27,7 +27,28 @@ extension DeskApp {
             row.performChoice()
             precondition(prefs.bool(forKey: FocusChime.key) == expected)
         }
-        let toggle = widgets.item(withTitle: "시스템 모니터") as! Choice
+        func flip(_ title: String) {
+            (status.menu!.items[3].submenu!.item(withTitle: title) as! Choice).performChoice()
+        }
+        for (i, title) in ["날씨", "달력", "미리 알림"].enumerated() {
+            let before = Piece.allCases.map { editor.frame($0) }
+            flip(title)
+            for j in 0..<3 { precondition(compact.windows[j].isVisible == (i != j)) }
+            precondition(status.menu!.items[0].title.hasSuffix("8개") && cardsOn)
+            precondition(status.menu!.items[3].submenu!.item(withTitle: title)?.state == .off)
+            precondition(Piece.allCases.map { editor.frame($0) } == before)
+            flip(title)
+            precondition(compact.windows[i].isVisible && Piece.allCases.map { editor.frame($0) } == before)
+        }
+        for title in ["날씨", "달력", "미리 알림"] { flip(title) }
+        precondition(!cardsOn && status.menu!.items[0].title.hasSuffix("6개"))
+        for title in ["날씨", "달력", "미리 알림"] { flip(title) }
+        precondition(cardDefaults(nil).values.allSatisfy { $0 as? Bool == true })
+        precondition(cardDefaults(true).values.allSatisfy { $0 as? Bool == true })
+        precondition(
+            cardDefaults(false).count == 3 && cardDefaults(false).values.allSatisfy { $0 as? Bool == false })
+        print("PASS separate weather, calendar and reminders switches, stable neighbours and old setting")
+        let toggle = status.menu!.items[3].submenu!.item(withTitle: "시스템 모니터") as! Choice
         toggle.performChoice()
         precondition(status.menu!.items[0].title.hasSuffix("8개"))
         (status.menu!.items[3].submenu!.item(withTitle: "시스템 모니터") as! Choice).performChoice()

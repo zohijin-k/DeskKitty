@@ -345,7 +345,7 @@ final class CompactRow {
     }
 
     func updateWeather() {
-        guard !testing, prefs.bool(forKey: "showCards"), Date() >= nextWeather, let city = Profile.city,
+        guard !testing, prefs.bool(forKey: cardKeys[0]), Date() >= nextWeather, let city = Profile.city,
             let url = city.forecast
         else { return }
         nextWeather = Date().addingTimeInterval(300)
@@ -410,7 +410,7 @@ final class CompactRow {
             for (i, w) in windows.enumerated() {
                 resize(i, rects[i].size)
                 w.setFrameOrigin(rects[i].origin)
-                if prefs.bool(forKey: "showCards") { w.orderFrontRegardless() } else { w.orderOut(nil) }
+                if prefs.bool(forKey: cardKeys[i]) { w.orderFrontRegardless() } else { w.orderOut(nil) }
             }
             return
         }
@@ -422,7 +422,7 @@ final class CompactRow {
         for (i, w) in windows.enumerated() {
             resize(i, NSSize(width: 180, height: i == 2 ? reminderPanelHeight : 90))
             w.setFrameOrigin(P(x: x + Double(i) * tileWidth, y: y))
-            if prefs.bool(forKey: "showCards") { w.orderFrontRegardless() } else { w.orderOut(nil) }
+            if prefs.bool(forKey: cardKeys[i]) { w.orderFrontRegardless() } else { w.orderOut(nil) }
         }
     }
 }
