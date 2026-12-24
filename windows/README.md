@@ -87,7 +87,6 @@ Get-FileHash "$HOME\Downloads\DeskKitty-Windows-Setup.exe"
 | 맥 | Windows |
 | --- | --- |
 | 미리 알림 위젯은 미리 알림 앱과 연결 | 일정 위젯. 이 PC에만 저장하며 다른 앱과 동기화하지 않습니다. |
-| 터미널 창을 4개까지 | 한 개 |
 | zsh | PowerShell 7. 없으면 Windows에 포함된 PowerShell 5.1 |
 | 메모리 압력 | Windows에는 같은 값이 없어 메모리 부족 신호, 커밋 사용량과 RAM 사용률로 상태를 정합니다. |
 | 배경 흐림 효과 | 더 진한 반투명 배경 |
