@@ -115,6 +115,7 @@ internal sealed class TerminalView : Decorator
 
         directory = StartFolder;
         window = new(name, this, focusable: true);
+        window.Activated += (_, _) => Desk.Lift(window.Handle); // Terminals may overlap on a small screen.
         Update();
         Arrange();
     }

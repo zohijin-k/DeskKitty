@@ -55,9 +55,11 @@ public static class DefaultLayout
         foreach (var region in icons ? new[] { Quiet(area), area } : [area])
             foreach (var size in new Extent[] { near.Size, new(320, 154), Piece.Terminal.Minimum() })
                 if (DisplayLayout.Vacant(new(near.X, near.Bottom + Gap, size.W, size.H), region, occupied) is { } free) return free;
-        Box Beside(double d) => DisplayLayout.Bounded(Piece.Terminal, near.Offset(d, d), area, new(1, 1), true);
-        var over = Beside(28);
-        return Math.Abs(over.X - near.X) + Math.Abs(over.Y - near.Y) < 28 ? Beside(-28) : over;
+        // Leave a strip of the other terminal visible in both directions, so that a click can bring it forward.
+        Box Beside(double x, double y) => DisplayLayout.Bounded(Piece.Terminal, near.Offset(x, y), area, new(1, 1), true);
+        foreach (var (x, y) in new[] { (28, 28), (28, -28), (-28, 28), (-28, -28) })
+            if (Beside(x, y) is var over && Math.Abs(over.X - near.X) >= 28 && Math.Abs(over.Y - near.Y) >= 28) return over;
+        return Beside(28, 28);
     }
 
     /// <summary>

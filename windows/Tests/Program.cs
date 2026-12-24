@@ -209,6 +209,8 @@ internal static class Program
         }
         var corner1 = new Box(1920 - 8 - 380, 1032 - 8 - 178, 380, 178);
         Require(DefaultLayout.NextTerminal(corner1, screen, [screen], false) == corner1.Offset(-28, -28));
+        var low = corner1 with { X = 300, Y = 1020 - 178 };
+        Require(DefaultLayout.NextTerminal(low, screen, [screen], false) == low.Offset(28, -28));
         Require(new[] { "Terminal", "Terminal2", "Terminal3", "Terminal4" }.SequenceEqual(Pieces.Terminals.Select(k => k.ToString())));
         Require((int)Piece.Terminal == 7 && (int)Piece.Terminal2 == 10 && Piece.Terminal4.Label() == "터미널 4");
         Console.WriteLine("PASS default arrangement on 7 screens, saved widgets stay in place");

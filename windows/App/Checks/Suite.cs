@@ -584,6 +584,18 @@ internal static class Suite
         Check(kitty.Terminal.CurrentFolder != two.CurrentFolder && two.LogText.Contains("두 번째") && !two.LogText.Contains("첫 번째"), "separate sessions");
         Screen("06-terminals");
 
+        // On a small screen they overlap. Using one brings it in front of the others.
+        foreach (var key in new[] { Piece.Terminal, Piece.Terminal3, Piece.Terminal2, Piece.Terminal4 })
+        {
+            kitty.Terminals[key].Focus(true);
+            Wait(0.4);
+            var depth = Depth(kitty.Window(key).Handle);
+            if (!kitty.Window(key).IsActive) Say($"  not checked: {key} could not be activated, foreground {ClassOf(Native.GetForegroundWindow())}");
+            else Check(Pieces.All.Where(k => k != key && s.Shows(k)).All(k => Depth(kitty.Window(k).Handle) > depth), $"{key} is in front of the other widgets");
+        }
+        Under(kitty, 0, "after using each terminal");
+        Same(all, "after using each terminal");
+
         // Switching the widget off keeps every session.
         var folder = two.CurrentFolder;
         s.Terminal = false;
