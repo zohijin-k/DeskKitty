@@ -141,17 +141,9 @@ internal sealed class TodoWindow : WidgetWindow
         AutomationProperties.SetName(where, "추가할 분류 " + (target?.Name ?? "없음"));
     }
 
-    private string? AskName(string title, string value, TodoGroup? self) =>
-        Sheet.Ask(title, "예: 학교 공부, 운동, 장보기", value, v =>
-        {
-            var name = TodoList.GroupName(v);
-            if (name.Length == 0) return "분류 이름을 입력해 주세요.";
-            return list.Groups.Exists(g => g != self && g.Name == name) ? "같은 이름의 분류가 있습니다." : null;
-        });
-
     public void NewGroup()
     {
-        if (AskName("분류 추가", "", null) is not { } name || list.AddGroup(name) is not { } group) return;
+        if (GroupSheet.Ask(this, null, list) is not { } made || list.AddGroup(made.Name, made.Color) is not { } group) return;
         Commit();
         Aim(group);
     }
@@ -162,10 +154,10 @@ internal sealed class TodoWindow : WidgetWindow
         void Move(int step) { list.MoveGroup(group, step); Commit(); }
         Menus.Open(
             Menus.Title(group.Name),
-            Menus.Item("이름 바꾸기…", () =>
+            Menus.Item("이름과 색 바꾸기…", () =>
             {
-                if (AskName("분류 이름 바꾸기", group.Name, group) is not { } name) return;
-                group.Name = TodoList.GroupName(name);
+                if (GroupSheet.Ask(this, group, list) is not { } made) return;
+                (group.Name, group.Color) = made;
                 Commit();
             }),
             Menus.Group("색", TodoList.Palette.Select(p => (object)Menus.Item(p.Name, () => { group.Color = p.Color; Commit(); }, group.Color == p.Color))),
