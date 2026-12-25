@@ -15,8 +15,7 @@ struct TodoGroup: Codable, Equatable {
     var color: Int
 }
 
-/// Today's list by category. Finished items keep their place until the day ends,
-/// and unfinished ones stay for the next day.
+/// Items by category. Each one belongs to the day it was written.
 struct TodoList: Codable, Equatable {
     static let palette = [
         ("분홍", 0xffb3c7), ("초록", 0xb5dba0), ("파랑", 0x9bcbff), ("보라", 0xc9b3ff), ("노랑", 0xffdf92),
@@ -38,10 +37,26 @@ struct TodoList: Codable, Equatable {
 
     func sections(_ now: Date = Date(), calendar: Calendar = .autoupdatingCurrent) -> [Section] {
         let start = calendar.startOfDay(for: now)
-        let current = items.filter { $0.done.map { $0 >= start } ?? true }
+        let current = items.filter { $0.created >= start }
         let loose = current.filter { group($0.group) == nil }
         return groups.map { group in Section(group: group, items: current.filter { $0.group == group.id }) }
             + (loose.isEmpty ? [] : [Section(group: nil, items: loose)])
+    }
+
+    /// Today's list, or for an earlier day what was written on that day.
+    func sections(on day: Date, now: Date, calendar: Calendar = .autoupdatingCurrent) -> [Section] {
+        if calendar.isDate(day, inSameDayAs: now) { return sections(now, calendar: calendar) }
+        let written = items.filter { calendar.isDate($0.created, inSameDayAs: day) }
+        let loose = written.filter { group($0.group) == nil }
+        let sections =
+            groups.map { group in Section(group: group, items: written.filter { $0.group == group.id }) }
+            + [Section(group: nil, items: loose)]
+        return sections.filter { !$0.items.isEmpty }
+    }
+
+    /// The start of every day on which an item was written.
+    func days(calendar: Calendar = .autoupdatingCurrent) -> Set<Date> {
+        Set(items.map { calendar.startOfDay(for: $0.created) })
     }
 
     /// Finished on an earlier day, newest first.
@@ -72,6 +87,18 @@ struct TodoList: Codable, Equatable {
 
     mutating func toggle(_ id: UUID, now: Date = Date()) {
         edit(id) { $0.done = $0.done == nil ? now : nil }
+    }
+
+    /// Puts an item on today or an earlier day. The day it was finished does not change.
+    mutating func move(
+        _ id: UUID, to day: Date, now: Date = Date(), calendar: Calendar = .autoupdatingCurrent
+    ) {
+        let start = calendar.startOfDay(for: day)
+        guard start <= now else { return }
+        edit(id) {
+            guard !calendar.isDate($0.created, inSameDayAs: day) else { return }
+            $0.created = calendar.isDate(day, inSameDayAs: now) ? now : start
+        }
     }
 
     /// Nil when the name can be used. Pass the ID of a category that is being renamed.

@@ -6,6 +6,7 @@ final class SoftButton: NSButton {
         case symbol(String, CGFloat)
         case mark(Bool, Int)
         case swatch(Int, Bool)
+        case day(Int, today: Bool, chosen: Bool, written: Bool)
     }
     var face = Face.text("", .white) { didSet { needsDisplay = true } }
     var fill: CGFloat = 0
@@ -75,13 +76,35 @@ final class SoftButton: NSButton {
             icon.draw(
                 in: NSRect(
                     x: bounds.midX - icon.size.width / 2, y: bounds.midY - icon.size.height / 2,
-                    width: icon.size.width, height: icon.size.height))
+                    width: icon.size.width, height: icon.size.height),
+                from: .zero, operation: .sourceOver, fraction: isEnabled ? 1 : 0.4)
         case .mark(let done, let tint):
             CatMark.draw(done, tint, at: NSPoint(x: bounds.midX, y: bounds.midY), size: 18)
         case .swatch(let tint, let chosen):
             CatMark.draw(
                 true, tint, at: NSPoint(x: bounds.midX, y: bounds.midY), size: chosen ? 38 : 28, check: chosen
             )
+        case .day(let number, let today, let chosen, let written):
+            let center = NSPoint(x: bounds.midX, y: bounds.midY + 2)
+            if today { CatMark.head(at: center, height: 25, color(0xffffff, 0.29)) }
+            if chosen && !today {
+                let ring = NSBezierPath(
+                    roundedRect: bounds.insetBy(dx: 1.5, dy: 1), xRadius: 9, yRadius: 9)
+                ring.lineWidth = 1.4
+                color(0xffffff, 0.85).setStroke()
+                ring.stroke()
+            }
+            let text = NSAttributedString(
+                string: "\(number)",
+                attributes: [
+                    .font: NSFont.systemFont(ofSize: 13, weight: today || chosen ? .bold : .medium),
+                    .foregroundColor: NSColor.white,
+                ])
+            text.draw(
+                at: NSPoint(x: center.x - text.size().width / 2, y: center.y - text.size().height / 2))
+            if written {
+                pill(NSRect(x: bounds.midX - 2, y: 3.5, width: 4, height: 4), 2, color(0xffffff, 0.95))
+            }
         }
     }
 }
@@ -141,6 +164,21 @@ final class TodoWindow: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         self?.add()
     }
     private(set) var target: UUID?
+    /// An earlier day to show in place of today.
+    var day: Date? {
+        didSet {
+            guard day != oldValue else { return }
+            picker.close()
+            fill()
+        }
+    }
+    private var moving: UUID?
+    private(set) lazy var picker = DayPicker("오늘로 옮기기") { [weak self] day in
+        guard let id = self?.moving else { return }
+        self?.change { $0.move(id, to: day) }
+    }
+    /// New items belong to today, so the list goes back to it.
+    var added: () -> Void = {}
     private var showPast = false
     private var filling = false
 
@@ -257,6 +295,7 @@ final class TodoWindow: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         panel.makeFirstResponder(input)
         guard let added else { return }
         input.stringValue = ""
+        self.added()
         for row in rows.subviews {
             guard let field = row as? TitleField, field.item == added else { continue }
             rows.scrollToVisible(field.frame.insetBy(dx: 0, dy: -8))
@@ -299,7 +338,20 @@ final class TodoWindow: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         return false
     }
 
-    func windowWillClose(_ notification: Notification) { commit() }
+    func windowWillClose(_ notification: Notification) {
+        commit()
+        picker.close()
+    }
+
+    /// Asks for the new day of an item in a calendar under the button.
+    private func move(_ id: UUID, under view: NSView) {
+        guard let window = view.window else { return }
+        let place = window.convertToScreen(view.convert(view.bounds, to: nil))
+        commit()
+        guard let item = store.list.items.first(where: { $0.id == id }) else { return }
+        moving = id
+        picker.open(under: place, shown: item.created, today: Date(), days: store.list.days())
+    }
 
     // Categories
 
@@ -389,6 +441,25 @@ final class TodoWindow: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         return menu
     }
 
+    /// The day of an item, and its category while it is not finished.
+    func itemMenu(_ item: TodoItem, under view: NSView) -> NSMenu {
+        let menu = NSMenu(title: item.title)
+        if !Calendar.autoupdatingCurrent.isDateInToday(item.created) {
+            menu.addItem(
+                Choice("오늘로 옮기기", false) { [weak self] in self?.change { $0.move(item.id, to: Date()) } })
+        }
+        menu.addItem(
+            Choice("날짜 옮기기…", false) { [weak self, weak view] in
+                if let view { self?.move(item.id, under: view) }
+            })
+        guard item.done == nil, !store.list.groups.isEmpty else { return menu }
+        menu.addItem(.separator())
+        choices(item.group) { [weak self] group in
+            self?.change { $0.edit(item.id) { $0.group = group } }
+        }.forEach(menu.addItem)
+        return menu
+    }
+
     // Rows
 
     private func showTarget() {
@@ -412,29 +483,32 @@ final class TodoWindow: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         commit()
         showTarget()
         let list = store.list
+        let left = list.sections(now).flatMap(\.items).filter { $0.done == nil }.count
         detail.stringValue =
             store.failed
             ? "저장하지 못했습니다"
-            : TodoCard.dayText(now, weekday: false) + (list.open == 0 ? "" : " · \(list.open)개 남음")
+            : day.map { TodoCard.dayText($0, weekday: false) + "에 적은 일" }
+                ?? TodoCard.dayText(now, weekday: false) + (left == 0 ? "" : " · \(left)개 남음")
         detail.textColor = store.failed ? color(0xffa7a0) : color(0xffffff, 0.7)
         detail.toolTip = store.failed ? "디스크 공간과 폴더 권한을 확인해 주세요." : nil
 
         for view in rows.subviews { view.removeFromSuperview() }
         var y: CGFloat = 2
-        let sections = list.sections(now)
+        let sections = list.sections(on: day ?? now, now: now)
         if sections.isEmpty { note(&y) }
         for section in sections {
             if !list.groups.isEmpty { heading(section.group, &y) }
             let tint = TodoCard.tint(section.group, in: list)
             for item in section.items { row(item, tint, &y) }
         }
-        past(list.past(now), &y)
+        if day == nil { past(list.past(now), &y) }
         rows.frame = NSRect(x: 0, y: 0, width: Self.width, height: y + 12)
     }
 
     private func note(_ y: inout CGFloat) {
         let label = NSTextField(
-            wrappingLabelWithString: "아직 적은 일이 없습니다.\n‘＋ 분류 추가’를 누르면 공부, 운동처럼 나눌 수 있습니다.")
+            wrappingLabelWithString: day != nil
+                ? "이날 적은 일이 없습니다." : "오늘은 아직 적은 일이 없습니다.\n‘＋ 분류 추가’를 누르면 공부, 운동처럼 나눌 수 있습니다.")
         label.font = .systemFont(ofSize: 13)
         label.textColor = color(0xffffff, 0.7)
         label.frame = NSRect(x: 20, y: y + 10, width: Self.width - 40, height: 40)
@@ -492,8 +566,7 @@ final class TodoWindow: NSObject, NSTextFieldDelegate, NSWindowDelegate {
                     .strikethroughStyle: NSUnderlineStyle.single.rawValue,
                 ])
         }
-        let movable = !done && !store.list.groups.isEmpty
-        let width = Self.width - 50 - 16 - 28 - (movable ? 28 : 0) - 4
+        let width = Self.width - 50 - 16 - 28 - 28 - 4
         let height = ceil(
             field.cell!.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: 10_000)).height)
         let line = max(32, height + 12)
@@ -513,20 +586,14 @@ final class TodoWindow: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         remove.toolTip = "삭제"
         remove.frame = NSRect(x: Self.width - 16 - 28, y: y + (line - 26) / 2, width: 28, height: 26)
         rows.addSubview(remove)
-        if movable {
-            let more = SoftButton(.symbol("ellipsis", 12), name: item.title + " 분류 옮기기") {}
-            more.toolTip = "분류 옮기기"
-            more.handler = { [weak self, unowned more] in
-                guard let self else { return }
-                let menu = NSMenu()
-                choices(item.group) { [weak self] group in
-                    self?.change { $0.edit(item.id) { $0.group = group } }
-                }.forEach(menu.addItem)
-                pop(menu, under: more)
-            }
-            more.frame = remove.frame.offsetBy(dx: -28, dy: 0)
-            rows.addSubview(more)
+        let more = SoftButton(.symbol("ellipsis", 12), name: item.title + " 날짜와 분류") {}
+        more.toolTip = "날짜와 분류"
+        more.handler = { [weak self, unowned more] in
+            guard let self else { return }
+            pop(itemMenu(item, under: more), under: more)
         }
+        more.frame = remove.frame.offsetBy(dx: -28, dy: 0)
+        rows.addSubview(more)
         y += line
     }
 

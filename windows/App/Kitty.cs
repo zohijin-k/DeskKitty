@@ -37,7 +37,6 @@ internal sealed partial class Kitty
     public WeatherTile Weather { get; } = new();
     public CalendarTile Calendar { get; } = new();
     public TodoTile Todo { get; } = new();
-    public TodoTile Today { get; } = new(true);
     public GardenTile Garden { get; } = new();
     public MonitorTile Monitor { get; } = new();
     public FocusView Focus { get; } = new();
@@ -60,7 +59,7 @@ internal sealed partial class Kitty
         {
             (Piece.Clock, Clock), (Piece.Weather, Weather), (Piece.Calendar, Calendar), (Piece.Reminders, Todo),
             (Piece.Shelf, Shelf), (Piece.Garden, Garden), (Piece.Monitor, Monitor), (Piece.Focus, Focus),
-            (Piece.Today, Today),
+            (Piece.Today, board),
         }) windows[key] = new(key.Label(), view);
         CreateTerminal(Piece.Terminal);
         editor = new(this);
@@ -70,14 +69,7 @@ internal sealed partial class Kitty
         Weather.Clicked = OpenWeather;
         Calendar.Clicked = OpenCalendar;
         Todo.Clicked = OpenTodos;
-        Today.Clicked = () => OpenToday();
-        Today.Adding = g => OpenToday(g);
-        Today.Checked = item =>
-        {
-            item.Done = item.Done is null ? DateTime.Now : null;
-            SaveToday();
-            dailyWindow?.Reload();
-        };
+        WireToday();
         Garden.Clicked = () => Shell.Open("https://github.com/" + S.GitHubUser);
         Monitor.Clicked = () => Shell.Open(Path.Combine(Environment.SystemDirectory, "taskmgr.exe"));
         Focus.Finished = resting => { if (S.Focus && S.FocusSound) Chime.Play(resting); };
@@ -162,7 +154,8 @@ internal sealed partial class Kitty
         {
             Calendar.Day = now.Date;
             Garden.Today = now.Date;
-            foreach (var tile in new Tile[] { Calendar, Garden, Todo, Today }) tile.InvalidateVisual();
+            foreach (var tile in new Tile[] { Calendar, Garden, Todo }) tile.InvalidateVisual();
+            ShowDay(now.Date);
             todoWindow?.Reload();
             dailyWindow?.Reload();
         }
@@ -215,7 +208,7 @@ internal sealed partial class Kitty
         Todo.Mode = S.TodoMode;
         Todo.InvalidateVisual();
         Today.List = daily;
-        Today.InvalidateVisual();
+        board.Update();
         Shelf.Horizontal = DefaultLayout.Horizontal(S.ShelfPlace);
         Shelf.InvalidateVisual();
         SyncIcons();
@@ -309,7 +302,7 @@ internal sealed partial class Kitty
     private void SaveToday()
     {
         Store.Save("today.json", daily);
-        Today.InvalidateVisual();
+        board.Update();
     }
 
     public void OpenTodos()
@@ -317,6 +310,7 @@ internal sealed partial class Kitty
         todoWindow ??= new(todos, false, SaveTodos, item =>
         {
             Transfer(item, todos, daily);
+            item.Created = DateTime.Now; // It belongs to the day it joins the to-do list.
             SaveToday(); // The destination first, so that nothing is lost if saving is interrupted.
             SaveTodos();
             dailyWindow?.Reload();
@@ -324,7 +318,7 @@ internal sealed partial class Kitty
         todoWindow.Open(windows[Piece.Reminders].Frame);
     }
 
-    public void OpenToday(TodoGroup? into = null)
+    public void OpenToday()
     {
         dailyWindow ??= new(daily, true, SaveToday, item =>
         {
@@ -332,8 +326,9 @@ internal sealed partial class Kitty
             SaveTodos();
             SaveToday();
             todoWindow?.Reload();
-        }, () => S.Todo);
-        dailyWindow.Open(windows[Piece.Today].Frame, into);
+        }, () => S.Todo) { Returned = () => ShowDay(DateTime.Today) };
+        dailyWindow.ShowDay(Today.Shown);
+        dailyWindow.Open(windows[Piece.Today].Frame);
     }
 
     private static void Transfer(TodoItem item, TodoList from, TodoList to)

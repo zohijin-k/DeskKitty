@@ -30,22 +30,57 @@ func testTodoList() throws {
     list.add("발표 자료", to: study)
     let moss = list.add("이끼 사진", to: plants)!
     list.add("도서관 가기")
+    for id in list.items.map(\.id) { list.edit(id) { $0.created = at(24, 9) } }
     list.toggle(book, now: at(24, 23, 59))
     precondition(titles(list, at(24, 23, 59)) == [["책 읽기", "발표 자료"], ["이끼 사진"], ["도서관 가기"]])
     precondition(list.open == 3 && list.past(at(24, 23, 59), calendar: seoul).isEmpty)
-    // The finished item leaves at midnight. The others carry over.
-    precondition(titles(list, at(25, 0)) == [["발표 자료"], ["이끼 사진"], ["도서관 가기"]])
+    // A new day starts empty. Everything stays on the day it was written.
+    precondition(titles(list, at(25, 0)) == [[], []])
     precondition(list.past(at(25, 0), calendar: seoul).map(\.id) == [book])
     list.toggle(book, now: at(25, 9))
-    precondition(titles(list, at(25, 9))[0] == ["책 읽기", "발표 자료"])
+    precondition(titles(list, at(25, 9)) == [[], []] && list.open == 4)
     list.moveGroup(plants, by: -1)
     list.moveGroup(plants, by: -1)
     precondition(list.groups.map(\.id) == [plants, study])
     list.removeGroup(plants)
     precondition(list.items.first { $0.id == moss }?.group == nil && list.items.count == 4)
-    precondition(titles(list, at(25, 9)) == [["책 읽기", "발표 자료"], ["이끼 사진", "도서관 가기"]])
+    precondition(titles(list, at(24, 12)) == [["책 읽기", "발표 자료"], ["이끼 사진", "도서관 가기"]])
     precondition(TodoList.clean(String(repeating: "a", count: 900)).count == TodoList.titleLength)
     print("PASS to-do categories, midnight, order and deleted categories")
+
+    // An earlier day shows what was written on it, whenever it was finished.
+    var diary = TodoList()
+    let work = diary.addGroup("공부")!
+    diary.addGroup("운동")
+    let late = diary.add("24일에 적고 25일에 끝낸 일", to: work)!
+    let open = diary.add("24일에 적고 못 끝낸 일")!
+    let new = diary.add("25일에 적은 일", to: work)!
+    diary.edit(late) {
+        $0.created = at(24, 23, 59)
+        $0.done = at(25, 10)
+    }
+    diary.edit(open) { $0.created = at(24, 0) }
+    diary.edit(new) { $0.created = at(25, 0) }
+    func seen(_ day: Date, _ now: Date) -> [UUID] {
+        diary.sections(on: day, now: now, calendar: seoul).flatMap(\.items).map(\.id)
+    }
+    precondition(seen(at(25, 0), at(25, 12)) == [new] && seen(at(26, 0), at(26, 12)).isEmpty)
+    precondition(
+        seen(at(24, 0), at(26, 12)) == [late, open] && seen(at(24, 18), at(25, 12)) == [late, open])
+    precondition(seen(at(25, 0), at(26, 12)) == [new] && seen(at(23, 0), at(26, 12)).isEmpty)
+    // Categories without items are only offered today.
+    precondition(diary.sections(on: at(25, 0), now: at(26, 12), calendar: seoul).count == 1)
+    precondition(diary.days(calendar: seoul) == [at(24, 0), at(25, 0)])
+    // An item can move to today or an earlier day, but not ahead.
+    let before = diary
+    diary.move(open, to: at(27, 9), now: at(26, 12), calendar: seoul)
+    diary.move(open, to: at(24, 20), now: at(26, 12), calendar: seoul)
+    precondition(diary == before)
+    diary.move(open, to: at(26, 0), now: at(26, 12), calendar: seoul)
+    diary.move(late, to: at(23, 15), now: at(26, 12), calendar: seoul)
+    precondition(seen(at(26, 0), at(26, 12)) == [open] && seen(at(24, 0), at(26, 12)).isEmpty)
+    precondition(seen(at(23, 0), at(26, 12)) == [late] && diary.items[0].done == at(25, 10))
+    print("PASS to-do items by the day they were written, moving them")
 
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let file = folder.appendingPathComponent("today.json")

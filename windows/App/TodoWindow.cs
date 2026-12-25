@@ -29,6 +29,10 @@ internal sealed class TodoWindow : WidgetWindow
     private Dates? nextDue;
     private TodoGroup? target;
     private bool showDone;
+    /// <summary>An earlier day of the to-do list that is shown in place of today.</summary>
+    private DateTime? shown;
+    /// <summary>New items belong to today, so the list goes back to it.</summary>
+    public Action Returned { get; init; } = () => { };
 
     public TodoWindow(TodoList list, bool daily, Action changed, Action<TodoItem> transfer, Func<bool> canTransfer)
         : base(daily ? "To do list" : "일정", null, Level.Normal, true)
@@ -76,15 +80,21 @@ internal sealed class TodoWindow : WidgetWindow
         Fill();
     }
 
-    public void Open(Box beside, TodoGroup? into = null)
+    public void ShowDay(DateTime? day)
+    {
+        if (shown == day) return;
+        shown = day;
+        Reload();
+    }
+
+    public void Open(Box beside)
     {
         var area = Displays.For(beside).Work.Inset(12);
         var h = Math.Min(Tall, area.H);
         var x = beside.X - Wide - 14 >= area.X ? beside.X - Wide - 14 : beside.Right + 14;
         Place(new(Math.Clamp(x, area.X, Math.Max(area.X, area.Right - Wide)), Math.Clamp(beside.Y, area.Y, area.Bottom - h), Wide, h));
         nextDue = null;
-        if (into is not null) target = into;
-        else if (target is null && list.Grouped) target = list.Groups[0];
+        if (target is null && list.Grouped) target = list.Groups[0];
         ShowDue();
         Fill();
         SetVisible(true);
@@ -115,6 +125,7 @@ internal sealed class TodoWindow : WidgetWindow
         input.Clear();
         nextDue = null;
         ShowDue();
+        if (shown is not null) Returned();
         Commit();
     }
 
@@ -218,20 +229,22 @@ internal sealed class TodoWindow : WidgetWindow
         rows.Children.Clear();
         ShowTarget();
         var open = list.Open;
-        var today = daily ? list.Today(DateTime.Today) : [];
-        var done = daily ? list.FinishedBefore(DateTime.Today) : list.Finished;
-        count.Text = open.Count == 0 ? "" : $"{open.Count}개 남음";
-        if (daily) count.Text = $"{DateTime.Today.Month}월 {DateTime.Today.Day}일" + (open.Count == 0 ? "" : " · " + count.Text);
+        var today = !daily ? [] : shown is { } day ? list.On(day, DateTime.Today) : list.Today(DateTime.Today);
+        var done = shown is not null ? [] : daily ? list.FinishedBefore(DateTime.Today) : list.Finished;
+        var left = daily ? today.Sum(s => s.Items.Count(i => i.Done is null)) : open.Count;
+        count.Text = left == 0 ? "" : $"{left}개 남음";
+        if (daily) count.Text = shown is { } past ? TodayTile.DayText(past) + "에 적은 일" : TodayTile.DayText(DateTime.Today) + (left == 0 ? "" : " · " + count.Text);
         if (today.Count > 0)
             foreach (var (group, items) in today)
             {
                 if (list.Grouped) rows.Children.Add(Heading(group));
                 foreach (var item in items) rows.Children.Add(Row(item, group?.Color ?? (list.Grouped ? 0xd5d9e4 : TodoList.Palette[0].Color)));
             }
-        else if (open.Count == 0)
+        else if (daily || open.Count == 0)
             rows.Children.Add(new TextBlock
             {
-                Text = daily ? "오늘 할 일을 입력하고 Enter를 누르세요.\n‘＋ 분류 추가’를 누르면 공부, 운동처럼 나눌 수 있습니다."
+                Text = shown is not null ? "이날 적은 일이 없습니다."
+                    : daily ? "오늘 할 일을 입력하고 Enter를 누르세요.\n‘＋ 분류 추가’를 누르면 공부, 운동처럼 나눌 수 있습니다."
                     : done.Count == 0 ? "위에 일정을 입력하고 Enter를 누르세요." : "모두 완료했습니다.",
                 FontSize = 13, Foreground = Paint.Brush(Paint.White, 0.7), Margin = new(4, 14, 0, 14),
             });
@@ -272,24 +285,32 @@ internal sealed class TodoWindow : WidgetWindow
         var remove = new IconButton(DeskKitty.Icon.Trash, "삭제", () => { list.Items.Remove(item); Commit(); }, 14);
         DockPanel.SetDock(remove, Dock.Right);
         row.Children.Add(remove);
-        if (finished)
-        {
-            row.Children.Add(new TextBlock { Text = item.Title, FontSize = 13.5, Foreground = Paint.Brush(Paint.White, 0.55), TextDecorations = TextDecorations.Strikethrough, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new(daily ? 10 : 6, 0, 0, 0) });
-            return row;
-        }
         var late = !daily && item.When?.Late(DateTime.Today) == true;
         // Built for each opening, because an item belongs to only one menu.
         List<object> Moves()
         {
             List<object> moves = [];
+            if (daily)
+            {
+                if (item.Created.Date != DateTime.Today) moves.Add(Menus.Item("오늘로 옮기기", () => MoveTo(DateTime.Today)));
+                moves.Add(Menus.Item("날짜 옮기기…", () => { if (DaySheet.AskDay(this, item.Created.Date, list.Days) is { } chosen) MoveTo(chosen); }));
+                if (finished) return moves;
+                moves.Add(Menus.Line());
+            }
             if (daily && list.Grouped) moves.Add(Menus.Group("분류 옮기기", Choices(list.GroupOf(item), g => { item.Group = g?.Id; Commit(); })));
             if (canTransfer()) moves.Add(Menus.Item(daily ? "‘일정’으로 옮기기" : "‘To do list’로 옮기기", () => { transfer(item); Fill(); }));
+            if (moves.Count > 0 && moves[^1] is Separator) moves.RemoveAt(moves.Count - 1);
             return moves;
+        }
+        void MoveTo(DateTime day)
+        {
+            TodoList.Move(item, day, DateTime.Now);
+            Commit();
         }
         var options = new Button
         {
             Content = daily ? "⋯" : item.When?.Text(DateTime.Today) ?? "날짜", FontSize = daily ? 15 : 11.5,
-            MinHeight = 26, Padding = new(7, 0, 7, 0), Background = Brushes.Transparent, ToolTip = daily ? "옮기기" : "날짜와 옮기기",
+            MinHeight = 26, Padding = new(7, 0, 7, 0), Background = Brushes.Transparent, ToolTip = daily ? "날짜와 분류" : "날짜와 옮기기",
             Foreground = late ? Paint.Brush(0xffa7a0) : Paint.Brush(Paint.White, item.Due is null && !daily ? 0.4 : 0.8),
         };
         AutomationProperties.SetName(options, $"{item.Title} {options.ToolTip}");
@@ -300,7 +321,12 @@ internal sealed class TodoWindow : WidgetWindow
             else PickDue(item.When, next => { item.When = next; Commit(); }, moves.Count == 0 ? [] : [Menus.Line(), .. moves]);
         };
         DockPanel.SetDock(options, Dock.Right);
-        if (!daily || Moves().Count > 0) row.Children.Add(options);
+        if (daily || !finished) row.Children.Add(options);
+        if (finished)
+        {
+            row.Children.Add(new TextBlock { Text = item.Title, FontSize = 13.5, Foreground = Paint.Brush(Paint.White, 0.55), TextDecorations = TextDecorations.Strikethrough, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new(daily ? 10 : 6, 0, 0, 0) });
+            return row;
+        }
         var title = new TextBox { Text = item.Title, FontSize = 13.5, Background = Brushes.Transparent, Padding = new(4, 5, 4, 5), MaxLength = 300, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(title, Title + " 제목");
         title.LostKeyboardFocus += (_, _) =>
