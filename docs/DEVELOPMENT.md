@@ -37,7 +37,7 @@ Apple Silicon Mac과 Swift 6.1 이상을 권장합니다. Swift 5 언어 모드�
 | 배치 | DisplayLayout.swift, ScreenProfiles.swift, SmartLayout.swift, LayoutEditor.swift, ClockPanel.swift | Piece의 숫자는 저장된 위치와 연결됩니다. 새 항목은 끝에 추가하세요. |
 | 카드 | FlipClock.swift, Tiles.swift, Garden.swift, ActivityWidgets.swift, LoadStats.swift, CPU.swift | 그리기와 데이터 갱신을 분리합니다. GitHub 응답이 늦게 도착하면 계정 변경 여부를 확인합니다. |
 | 미리 알림 | Reminders.swift, ReminderList.swift | EventKit 응답을 반영하기 전에 권한과 표시 설정을 확인합니다. |
-| To do list | TodoList.swift, TodoWidget.swift, TodoWindow.swift, TodoGroupSheet.swift | 바뀔 때마다 파일에 저장합니다. 읽지 못한 파일은 이름을 바꿔 남겨 두고 덮어쓰지 않습니다. |
+| To do list | TodoList.swift, TodoWidget.swift, TodoComposer.swift, TodoWindow.swift, TodoGroupSheet.swift, DayPicker.swift | 할 일은 적은 날(`created`)에 속합니다. 날짜를 옮기면 이 값이 바뀝니다. 위젯은 글을 적는 동안에만 키보드 입력을 받습니다. 바뀔 때마다 파일에 저장합니다. 읽지 못한 파일은 이름을 바꿔 남겨 두고 덮어쓰지 않습니다. |
 | 폴더 | IconJournal.swift, Shelf.swift, FolderBookmarks.swift, FolderActions.swift, FolderConfirmation.swift | 바로가기 해제와 실제 휴지통 이동은 별도 동작입니다. 확인 창이 닫힌 후에도 원본의 장치와 inode를 다시 확인합니다. |
 | 터미널 | TerminalWidget.swift, TerminalWindows.swift, CommandJob.swift | 실행마다 새 zsh 프로세스를 만들고 작업 경로만 이어갑니다. 한글 조합 중 Return은 입력기가 먼저 처리합니다. |
 | 포모도로 | FocusSession.swift, FocusWidget.swift, GlassWidget.swift | 남은 시간은 종료 시각에서 계산합니다. 화면 없이 검사할 수 있도록 시간 계산과 위젯을 분리합니다. |

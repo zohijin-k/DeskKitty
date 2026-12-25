@@ -36,7 +36,7 @@
     <td width="33%" valign="top"><a href="docs/widgets/focus.jpg"><img src="docs/widgets/focus.jpg" width="300" alt="Focus 1회차 25분과 조작 버튼 세 개가 있는 포모도로"></a><br><strong>포모도로</strong><br>25분 집중하고 5분 쉬는 타이머</td>
   </tr>
   <tr>
-    <td width="33%" valign="top"><a href="docs/widgets/todo.jpg"><img src="docs/widgets/todo.jpg" width="300" alt="학교 공부와 식물 관찰로 나눈 할 일과 고양이 얼굴 모양의 체크박스"></a><br><strong>To do list</strong><br>오늘 할 일을 분류별로 적고 고양이를 눌러 체크</td>
+    <td width="33%" valign="top"><a href="docs/widgets/todo.jpg"><img src="docs/widgets/todo.jpg" width="300" alt="학교 공부와 식물 관찰로 나눈 할 일과 고양이 얼굴 모양의 체크박스"></a><br><strong>To do list</strong><br>할 일을 날짜와 분류별로 적고 고양이를 눌러 체크</td>
     <td width="33%" valign="top"><a href="docs/widgets/dock.jpg"><img src="docs/widgets/dock.jpg" width="300" alt="시계 왼쪽에 펼친 보조 Dock과 앱 아이콘"></a><br><strong>보조 Dock</strong><br>화면 왼쪽 끝에 포인터를 대면 열리는 앱 모음</td>
     <td width="33%" valign="top">GitHub 잔디, 터미널과 To do list는 처음에 꺼져 있습니다. 필요할 때만 켜면 됩니다.<br><br><a href="docs/widget-gallery.jpg">전체 예시를 한 장으로 보기</a></td>
   </tr>
@@ -156,7 +156,7 @@ Mac에서는 Shift를 누른 채 모서리를 끌면 비율이 유지됩니다.
 | 달력 | 가로로 넓히면 오늘부터 일주일이 보입니다. 누르면 캘린더가 열립니다. |
 | 날씨 | 국내 19개 도시 중 하나를 고르면 표시됩니다. 누르면 날씨 앱이 열립니다. |
 | 미리 알림 | 처음에는 바로가기만 보입니다. **위젯 관리 → 미리 알림 미리보기**에서 남은 개수, 제목 2~5개 또는 높이에 맞춤을 고를 수 있습니다. |
-| To do list | **위젯 관리 → To do list**에서 켭니다. 고양이 얼굴을 누르면 체크되고, 다른 곳을 누르면 할 일과 분류를 고치는 창이 열립니다. 체크한 일은 그날까지, 끝내지 못한 일은 다음 날에도 보입니다. 미리 알림 앱과는 따로 저장됩니다. |
+| To do list | **위젯 관리 → To do list**에서 켭니다. **＋**로 적고 고양이 얼굴을 눌러 체크합니다. 다른 곳을 누르면 할 일과 분류를 고치는 창이 열립니다. **할 일은 적은 날짜에 남고 다음 날로 넘어가지 않습니다.** 지난 일은 <strong>‹</strong>나 날짜를 눌러 찾고, 창에서 **⋯ → 오늘로 옮기기**를 누르면 오늘 할 일이 됩니다. 미리 알림 앱과는 따로 저장됩니다. |
 | GitHub 잔디 | **위젯 관리 → 위젯 설정 → GitHub 사용자 이름** 메뉴에 공개 계정명을 입력하면 기여 기록을 불러옵니다. 빈칸으로 저장하면 연결이 해제됩니다. |
 | 시스템 모니터 | CPU, 메모리, 저장 공간 사용률을 보여 줍니다. 누르면 활성 상태 보기가 열립니다. |
 | 폴더 보관함 | 폴더를 끌어 놓거나 ＋를 눌러 추가합니다. 우클릭하면 Finder에서 열기, 경로 복사 등을 할 수 있습니다. |
