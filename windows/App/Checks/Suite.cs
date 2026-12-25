@@ -883,6 +883,13 @@ internal static class Suite
             Wait(0.4);
         }
         static void Push(Button b) => b.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        // A small widget has to scroll to an item first.
+        bool Has(TodoItem item)
+        {
+            tile.Reveal(item);
+            Wait(0.2);
+            return tile.Spot(item) is not null;
+        }
 
         // The plus button opens the text box, enters the text and closes the empty box.
         var corner = tile.Spot(DeskKitty.Part.Write);
@@ -928,13 +935,13 @@ internal static class Suite
         (late.Created, late.Done, open.Created) = (day.AddDays(-1).AddHours(10), DateTime.Now, day.AddDays(-1).AddHours(11));
         kitty.Apply();
         Wait(0.3);
-        Check(tile.Spot(late) is null && tile.Spot(open) is null && tile.Spot(kept[0]) is not null, "today only has its own items");
+        Check(!Has(late) && !Has(open) && Has(kept[0]) && Has(kept[^1]), "today only has its own items");
         Part(DeskKitty.Part.Next);
         Check(tile.Shown is null, "there is nothing after today");
         var arrow = tile.Spot(DeskKitty.Part.Previous);
         Part(DeskKitty.Part.Previous);
-        Check(tile.Shown == day.AddDays(-1) && tile.Spot(DeskKitty.Part.Previous) == arrow, "the day before");
-        Check(tile.Spot(late) is not null && tile.Spot(open) is not null && tile.Spot(kept[0]) is null && tile.Spot(DeskKitty.Part.Write) is null, "with its items and no plus button");
+        Check(tile.Shown == day.AddDays(-1) && tile.Spot(DeskKitty.Part.Previous) == arrow && !tile.Scrolled, "the day before, from the top");
+        Check(Has(late) && Has(open) && !Has(kept[0]) && tile.Spot(DeskKitty.Part.Write) is null, "with its items and no plus button");
         Screen("15-today-before");
 
         // The calendar chooses a day with one click.
@@ -970,7 +977,7 @@ internal static class Suite
         Wait(0.5);
         Screen("15-today-before-window");
         Choose(kitty.DailyWindow!, "새 화분 고르기 날짜와 분류", "오늘로 옮기기");
-        Check(open.Created.Date == day && tile.Shown == day.AddDays(-1) && tile.Spot(open) is null, "moved to today");
+        Check(open.Created.Date == day && tile.Shown == day.AddDays(-1) && !Has(open), "moved to today");
         Answer(s =>
         {
             if (s.Days.All(b => (DateTime)b.Tag != day.AddDays(-2))) Press(s, "이전 달");

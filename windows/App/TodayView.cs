@@ -18,7 +18,17 @@ internal sealed class TodayTile() : Tile("To do list")
 {
     public TodoList List = new();
     /// <summary>An earlier day that is shown in place of today.</summary>
-    public DateTime? Shown;
+    public DateTime? Shown
+    {
+        get => shown;
+        set
+        {
+            if (shown == value) return;
+            shown = value;
+            scroll = 0; // Another day starts at the top.
+            InvalidateVisual();
+        }
+    }
     /// <summary>The height of the text box at the bottom, or 0 while nothing is written.</summary>
     public double Writing;
     /// <summary>The check box of an item was clicked.</summary>
@@ -28,12 +38,14 @@ internal sealed class TodayTile() : Tile("To do list")
     private const double Top = 36, Bottom = 9, HeadRow = 27, ItemRow = 21, Gap = 4, Arrow = 24;
     private const int Loose = 0xd5d9e4;
     private readonly Dictionary<object, Rect> spots = [];
+    private DateTime? shown;
     private double scroll, overflow;
     private TodoItem? reveal;
 
     /// <summary>Where the check box of an item or another part is, if it can be clicked now.</summary>
     public Rect? Spot(object key) => spots.TryGetValue(key, out var r) ? r : null;
     public bool Scrolls => overflow > 0;
+    public bool Scrolled => scroll > 0;
 
     /// <summary>Scrolls just enough to show an item.</summary>
     public void Reveal(TodoItem item)
@@ -346,7 +358,6 @@ internal sealed partial class Kitty
     {
         Today.Shown = day.Date < DateTime.Today ? day.Date : null;
         if (Today.Shown is not null) StopWriting();
-        Today.InvalidateVisual();
         dailyWindow?.ShowDay(Today.Shown);
     }
 
