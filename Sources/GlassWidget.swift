@@ -7,11 +7,13 @@ class GlassWidget<Card: NSView> {
     let panel: NSPanel
     private let glass = NSVisualEffectView()
 
-    init(_ view: Card, title: String) {
+    init(_ view: Card, title: String, on custom: NSPanel? = nil) {
         self.view = view
-        panel = NSPanel(
-            contentRect: view.bounds, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
-            defer: false)
+        panel =
+            custom
+            ?? NSPanel(
+                contentRect: view.bounds, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
+                defer: false)
         panel.title = title
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
