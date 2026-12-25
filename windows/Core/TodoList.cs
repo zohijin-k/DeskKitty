@@ -100,18 +100,30 @@ public sealed class TodoList
 
     public List<TodoItem> Finished => [.. Items.Where(i => i.Done is not null).OrderByDescending(i => i.Done)];
 
-    /// <summary>
-    /// Today's list by category, in the order of adding. Finished items keep their place until the day ends, and
-    /// unfinished ones stay for the next day.
-    /// </summary>
-    public List<TodoSection> Today(DateTime today)
+    /// <summary>What was written today by category, in the order of adding. Every category is included.</summary>
+    public List<TodoSection> Today(DateTime today) => Sections(i => i.Created >= today.Date);
+
+    /// <summary>Today's list, or for an earlier day what was written on that day. Only categories with items.</summary>
+    public List<TodoSection> On(DateTime day, DateTime today) =>
+        [.. (day.Date >= today.Date ? Today(today) : Sections(i => i.Created.Date == day.Date)).Where(s => s.Items.Count > 0)];
+
+    private List<TodoSection> Sections(Func<TodoItem, bool> shown)
     {
-        List<TodoItem> In(TodoGroup? group) =>
-            [.. Items.Where(i => GroupOf(i) == group && !(i.Done < today.Date))];
+        List<TodoItem> In(TodoGroup? group) => [.. Items.Where(i => GroupOf(i) == group && shown(i))];
         List<TodoSection> sections = [.. groups.Select(g => new TodoSection(g, In(g)))];
         var loose = In(null);
         if (loose.Count > 0) sections.Add(new(null, loose));
         return sections;
+    }
+
+    /// <summary>The days on which something was written.</summary>
+    public HashSet<DateTime> Days => [.. Items.Select(i => i.Created.Date)];
+
+    /// <summary>Puts an item on today or an earlier day. The day it was finished does not change.</summary>
+    public static void Move(TodoItem item, DateTime day, DateTime now)
+    {
+        if (day.Date > now.Date || item.Created.Date == day.Date) return;
+        item.Created = day.Date == now.Date ? now : day.Date;
     }
 
     public List<TodoItem> FinishedBefore(DateTime today) => [.. Finished.Where(i => i.Done < today.Date)];

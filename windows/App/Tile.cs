@@ -137,134 +137,18 @@ internal sealed class CalendarTile() : Tile("달력")
     }
 }
 
-/// <summary>The schedule (upcoming items with dates), or today's to-do list with categories and check boxes.</summary>
-internal sealed class TodoTile(bool daily = false) : Tile(daily ? "To do list" : "일정")
+/// <summary>The schedule: upcoming items with dates.</summary>
+internal sealed class TodoTile() : Tile("일정")
 {
     public static readonly int[] Colors = [0xffbfab, 0x9be1ff, 0xb3edd6, 0xffdf92, 0xd9c2ff];
     public TodoList List = new();
     public int Mode = TodoList.Automatic;
-    /// <summary>The check box of an item was clicked.</summary>
-    public Action<TodoItem>? Checked { get; set; }
-    /// <summary>The plus button of a category was clicked.</summary>
-    public Action<TodoGroup>? Adding { get; set; }
-
-    private const double Top = 36, Bottom = 9, HeadRow = 27, ItemRow = 21;
-    private const int Loose = 0xd5d9e4;
-    private readonly Dictionary<object, Rect> spots = [];
-    private double scroll, overflow;
-
-    /// <summary>Where an item's check box or a category's plus button is, if it can be clicked now.</summary>
-    public Rect? Spot(object key) => spots.TryGetValue(key, out var r) ? r : null;
-    public bool Scrolls => overflow > 0;
-
-    protected override void OnClick(Point p)
-    {
-        foreach (var (key, area) in spots)
-        {
-            if (!area.Contains(p)) continue;
-            if (key is TodoItem item) Checked?.Invoke(item);
-            else Adding?.Invoke((TodoGroup)key);
-            return;
-        }
-        base.OnClick(p);
-    }
-
-    protected override void OnMouseWheel(MouseWheelEventArgs e)
-    {
-        if (overflow <= 0) return;
-        e.Handled = true;
-        scroll = Math.Clamp(scroll - e.Delta / 120.0 * 2 * ItemRow, 0, overflow);
-        InvalidateVisual();
-    }
-
-    private void Today(DrawingContext g, double w, double h)
-    {
-        spots.Clear();
-        overflow = 0;
-        var day = DateTime.Today;
-        var items = List.Today(day).SelectMany(s => s.Items).ToList();
-        var title = g.Label("To do list", 16, 18, 14, FontWeights.Bold);
-        var used = items.Count == 0 ? 0
-            : g.Label($"{items.Count(i => i.Done is not null)}/{items.Count}", w - 17, 18, 15, FontWeights.Bold, align: TextAlignment.Right);
-        if (w - 33 - title - used > 82)
-            g.Label($"{day.Month}월 {day.Day}일 {Days[(int)day.DayOfWeek]}", 16 + title + 8, 19, 11, FontWeights.Medium, alpha: 0.7);
-        g.Pill(new(15, 33, w - 30, 0.8), 0.4, Paint.Brush(Paint.White, 0.25));
-        if (items.Count > 0 || List.Grouped)
-        {
-            Sections(g, w, h);
-            return;
-        }
-        var center = 33 + (h - 33) / 2;
-        g.Mark(true, TodoList.Palette[0].Color, w / 2, center - 12, 28);
-        g.Label("오늘 할 일 적기", w / 2, center + 17, 13, FontWeights.Medium, align: TextAlignment.Center);
-    }
-
-    private void Sections(DrawingContext g, double w, double h)
-    {
-        var sections = List.Today(DateTime.Today);
-        var view = new Rect(0, Top, w, h - Top - Bottom);
-        var head = List.Grouped ? HeadRow : 0;
-        var total = sections.Sum(s => head + s.Items.Count * ItemRow) + 4 * (sections.Count - 1);
-        overflow = Math.Max(0, total - view.Height);
-        scroll = Math.Clamp(scroll, 0, overflow);
-        g.PushClip(new RectangleGeometry(view));
-        void Spot(object key, Rect r)
-        {
-            r.Intersect(view);
-            if (!r.IsEmpty && r.Height > 4) spots[key] = r;
-        }
-        var y = Top - scroll;
-        foreach (var (group, items) in sections)
-        {
-            var tint = group?.Color ?? (List.Grouped ? Loose : TodoList.Palette[0].Color);
-            double mid;
-            if (List.Grouped) Heading(group, tint);
-            foreach (var item in items)
-            {
-                mid = y + ItemRow / 2;
-                var done = item.Done is not null;
-                g.Mark(done, tint, 23, mid, 17);
-                Spot(item, new(10, y, 27, ItemRow));
-                g.Label(item.Title, 37, mid, 12, FontWeights.Medium, alpha: done ? 0.55 : 1, max: Math.Max(20, w - 37 - 15));
-                y += ItemRow;
-            }
-            y += 4;
-        }
-        void Heading(TodoGroup? group, int tint)
-        {
-            var name = Paint.Text(group?.Name ?? "분류 없음", 11.5, FontWeights.Bold, Paint.Brush(tint));
-            name.MaxTextWidth = Math.Max(20, w - 24 - 42);
-            name.MaxLineCount = 1;
-            name.Trimming = TextTrimming.CharacterEllipsis;
-            var mid = y + HeadRow / 2;
-            var pill = new Rect(13, mid - 10.5, name.Width + (group is null ? 20 : 37), 21);
-            g.Pill(pill, 10.5, Paint.Brush(Paint.White, 0.13));
-            g.DrawText(name, new(pill.X + 10, mid - name.Height / 2));
-            if (group is not null)
-            {
-                var x = pill.Right - 11.5;
-                g.DrawEllipse(Paint.Brush(Paint.White, 0.2), null, new(x, mid), 8, 8);
-                g.Draw(Icon.Plus, x, mid, 11, false, stroke: 2.6);
-                Spot(group, new(x - 12, mid - 12, 25, 24));
-            }
-            y += HeadRow;
-        }
-        g.Pop();
-        if (overflow <= 0) return;
-        var thumb = Math.Max(16, view.Height * view.Height / total);
-        g.Pill(new(w - 7, view.Y + (view.Height - thumb) * scroll / overflow, 3, thumb), 1.5, Paint.Brush(Paint.White, 0.35));
-    }
 
     protected override void OnRender(DrawingContext g)
     {
         g.Card(Bounds);
         double w = ActualWidth, h = ActualHeight;
         var open = List.Open;
-        if (daily)
-        {
-            Today(g, w, h);
-            return;
-        }
         if (h < 118)
         {
             var mid = h / 2;

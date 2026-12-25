@@ -835,16 +835,17 @@ internal static class Suite
         kitty.Today.InvalidateVisual();
         Wait(0.3);
         var item = list.Today(DateTime.Today)[0].Items[0];
-        Check(kitty.Today.Spot(item) is not null && kitty.Today.Spot(study) is not null, "check box and plus button");
+        Check(kitty.Today.Spot(item) is not null && kitty.Today.Spot(Part.Write) is not null, "check box and plus button");
         Tap(kitty.Today, kitty.Today.Spot(item)!.Value);
         Wait(0.3);
         Check(item.Done?.Date == DateTime.Today && kitty.Today.Spot(item) is not null, "checked on the widget and still shown");
         Check(File.ReadAllText(Store.At("today.json")).Contains("학교 공부") && !(File.Exists(Store.At("todo.json")) && File.ReadAllText(Store.At("todo.json")).Contains("학교 공부")), "saved apart from the general list");
         Tap(kitty.Today, kitty.Today.Spot(item)!.Value);
         Check(item.Done is null, "unchecked again");
-        Tap(kitty.Today, kitty.Today.Spot(study)!.Value);
+        Days(kitty, study);
+        kitty.OpenToday();
         Wait(0.6);
-        Check(kitty.DailyWindow is { IsVisible: true }, "plus opens the window");
+        Check(kitty.DailyWindow is { IsVisible: true }, "the window opens");
         kitty.DailyWindow!.Add("도서관 가기");
         Check(list.Items[^1] is { Title: "도서관 가기" } added && added.Group == study.Id, "added to that category");
         Check(kitty.Todos.Open.Count == general && !kitty.Todos.Grouped, "the general list is unchanged");
@@ -854,17 +855,138 @@ internal static class Suite
 
         // Move an item to the general list and back through the real menus.
         var moving = list.Items[^1];
-        Choose(kitty.DailyWindow, "도서관 가기 옮기기", "‘일정’으로 옮기기");
+        Choose(kitty.DailyWindow, "도서관 가기 날짜와 분류", "‘일정’으로 옮기기");
         Check(kitty.Todos.Items.Contains(moving) && !list.Items.Contains(moving) && moving.Group is null, "moved to the general list");
+        moving.Created = DateTime.Today.AddDays(-9);
         kitty.DailyWindow.Hide();
         kitty.OpenTodos();
         Wait(0.5);
         Screen("16-general");
         Choose(kitty.TodoWindow!, "도서관 가기 날짜와 옮기기", "‘To do list’로 옮기기");
-        Check(!kitty.Todos.Items.Contains(moving) && list.Items.Contains(moving), "and back to today");
+        Check(!kitty.Todos.Items.Contains(moving) && list.Items.Contains(moving) && moving.Created.Date == DateTime.Today, "and back to today");
         Check(File.ReadAllText(Store.At("today.json")).Contains("도서관 가기") && !File.ReadAllText(Store.At("todo.json")).Contains("도서관 가기"), "both files are saved");
         kitty.TodoWindow!.Hide();
         kitty.Apply();
+    }
+
+    /// <summary>Writing in the widget, the arrows, the calendar and moving items to another day.</summary>
+    private static void Days(Kitty kitty, TodoGroup study)
+    {
+        var list = kitty.Daily;
+        var tile = kitty.Today;
+        var composer = kitty.Composer;
+        var day = DateTime.Today;
+        var kept = list.Items.ToList();
+        void Part(Part part)
+        {
+            Tap(tile, tile.Spot(part)!.Value);
+            Wait(0.4);
+        }
+        static void Push(Button b) => b.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+        // The plus button opens the text box, enters the text and closes the empty box.
+        var corner = tile.Spot(DeskKitty.Part.Write);
+        list.Items.Clear();
+        kitty.Apply();
+        Wait(0.3);
+        Screen("15-today-nothing");
+        Part(DeskKitty.Part.Write);
+        Check(kitty.Writing && composer.Chosen == study && composer.ActualHeight == composer.Room, $"the text box opens: {composer.ActualHeight}");
+        Check(kitty.DailyWindow is not { IsVisible: true } && tile.Spot(DeskKitty.Part.Write) == corner, "in the widget, and plus stays in place");
+        Check(composer.Input.IsKeyboardFocused, "ready to type");
+        Screen("15-today-writing");
+        composer.Input.Text = " 단어 외우기 ";
+        Part(DeskKitty.Part.Write);
+        Check(list.Items is [{ Title: "단어 외우기" } written] && written.Group == study.Id && composer.Blank && kitty.Writing, "written, and ready for the next one");
+        Press(composer, "수영");
+        composer.Input.Text = "물안경 찾기";
+        Part(DeskKitty.Part.Write);
+        Check(list.Items.Count == 2 && list.GroupOf(list.Items[1])?.Name == "수영", "written into the chosen category");
+        Check(File.ReadAllText(Store.At("today.json")).Contains("물안경 찾기"), "saved at once");
+        for (var i = 0; i < 12; i++)
+        {
+            composer.Input.Text = $"이어 적기 {i}";
+            Part(DeskKitty.Part.Write);
+            Check(tile.Spot(list.Items[^1]) is not null, "the new item is scrolled into view");
+        }
+        Screen("15-today-written");
+        Part(DeskKitty.Part.Write);
+        Check(!kitty.Writing && !kitty.Window(Piece.Today).TakesKeyboard, "an empty box closes");
+        Part(DeskKitty.Part.Write);
+        composer.Input.Text = "적다 만 일";
+        composer.Stop();
+        Part(DeskKitty.Part.Write);
+        Check(composer.Input.Text == "적다 만 일", "an unfinished text is kept");
+        composer.Input.Clear();
+        composer.Stop();
+
+        // Earlier days show what was written on them.
+        list.Items.Clear();
+        list.Items.AddRange(kept);
+        var late = list.Add("도서관 책 반납", null, study)!;
+        var open = list.Add("새 화분 고르기", null, list.Groups[1])!;
+        (late.Created, late.Done, open.Created) = (day.AddDays(-1).AddHours(10), DateTime.Now, day.AddDays(-1).AddHours(11));
+        kitty.Apply();
+        Wait(0.3);
+        Check(tile.Spot(late) is null && tile.Spot(open) is null && tile.Spot(kept[0]) is not null, "today only has its own items");
+        Part(DeskKitty.Part.Next);
+        Check(tile.Shown is null, "there is nothing after today");
+        var arrow = tile.Spot(DeskKitty.Part.Previous);
+        Part(DeskKitty.Part.Previous);
+        Check(tile.Shown == day.AddDays(-1) && tile.Spot(DeskKitty.Part.Previous) == arrow, "the day before");
+        Check(tile.Spot(late) is not null && tile.Spot(open) is not null && tile.Spot(kept[0]) is null && tile.Spot(DeskKitty.Part.Write) is null, "with its items and no plus button");
+        Screen("15-today-before");
+
+        // The calendar chooses a day with one click.
+        var asked = 0;
+        void Answer(Action<DaySheet> steps) => OnDay = s => s.Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            asked++;
+            Wait(0.4);
+            try { steps(s); }
+            finally { if (s.IsVisible) Push(s.Cancel); }
+        });
+        Answer(s =>
+        {
+            Check(s.Day(day.AddDays(-1)).IsKeyboardFocused && (string)s.Accept.Content == "오늘", "opens at the shown day");
+            Check(s.Days.All(b => b.IsEnabled == (DateTime)b.Tag <= day), "later days cannot be chosen");
+            Check(System.Windows.Automation.AutomationProperties.GetName(s.Day(day.AddDays(-1))).EndsWith("적은 일 있음"), "days with items are marked");
+            var bounds = new Rect(0, 0, s.ActualWidth, s.ActualHeight);
+            Check(bounds.Contains(s.Cancel.TransformToAncestor(s).TransformBounds(new(s.Cancel.RenderSize))), "everything fits");
+            Screen("15-today-calendar");
+            Press(s, "이전 달");
+            Wait(0.2);
+            Push(s.Days.First(b => ((DateTime)b.Tag).Day == 15));
+        });
+        Part(DeskKitty.Part.Date);
+        Check(tile.Shown is { Day: 15 } far && far < day, $"chosen: {tile.Shown}");
+        Answer(s => Push(s.Accept));
+        Part(DeskKitty.Part.Date);
+        Check(tile.Shown is null, "back to today");
+
+        // The window follows the day, and an item moves from its menu.
+        Part(DeskKitty.Part.Previous);
+        kitty.OpenToday();
+        Wait(0.5);
+        Screen("15-today-before-window");
+        Choose(kitty.DailyWindow!, "새 화분 고르기 날짜와 분류", "오늘로 옮기기");
+        Check(open.Created.Date == day && tile.Shown == day.AddDays(-1) && tile.Spot(open) is null, "moved to today");
+        Answer(s =>
+        {
+            if (s.Days.All(b => (DateTime)b.Tag != day.AddDays(-2))) Press(s, "이전 달");
+            Push(s.Day(day.AddDays(-2)));
+        });
+        Choose(kitty.DailyWindow!, "도서관 책 반납 날짜와 분류", "날짜 옮기기…");
+        Check(late.Created.Date == day.AddDays(-2) && late.Done is not null, "a finished item moves too");
+        Check(asked == 3 && kitty.DailyWindow!.IsVisible, "three calendars");
+        kitty.DailyWindow!.Add("오늘 새로 적은 일");
+        Check(tile.Shown is null && list.Items[^1].Created.Date == day, "a new item goes back to today");
+        OnDay = null;
+        kitty.DailyWindow!.Hide();
+        list.Items.Clear();
+        list.Items.AddRange(kept);
+        kitty.Apply();
+        Wait(0.3);
     }
 
     /// <summary>Blank and repeated names, a chosen color, cancel and renaming.</summary>
@@ -1084,17 +1206,27 @@ internal static class Suite
             mouse_event(0x800, 0, 0, 240, 0);
             Wait(0.4);
             Check(kitty.Today.Spot(item) == before, "and scrolls back");
-            Click(Spot(study));
+            Click(Spot(Part.Write));
+            Check(kitty.Writing && kitty.Composer.Input.IsKeyboardFocused, "plus takes the keyboard");
+            Key(0x09); // Tab chooses the next category.
+            Check(kitty.Composer.Chosen == study, "Tab chooses the category");
             Write("새 과제");
             Key(0x0D);
             Check(list.Items[^1].Title == "새 과제" && list.Items[^1].Group == study.Id, "typed into the chosen category");
+            Write("다음 과제");
+            Key(0x0D);
+            Check(list.Items[^1].Title == "다음 과제" && kitty.Writing, "and the next one");
+            Screen("17-today-typed");
+            Under(kitty, 0, "while writing in the widget");
+            Key(0x1B);
+            Check(!kitty.Writing && Native.GetForegroundWindow() != kitty.Window(Piece.Today).Handle, "Esc gives the keyboard back");
+            Click(Spot(Part.Write));
+            Click(Middle(kitty.Window(Piece.Clock)));
+            Say($"  a click on another widget: writing {kitty.Writing}");
+            kitty.Composer.Stop();
             list.Items.RemoveAll(i => i.Title.StartsWith("예시"));
-            kitty.DailyWindow!.Reload();
             kitty.Today.InvalidateVisual();
             Wait(0.3);
-            Screen("17-today-typed");
-            Key(0x1B);
-            Check(kitty.DailyWindow is { IsVisible: false }, "Esc closes the window");
             Under(kitty, 0, "after using categories");
         }
         list.Items.Clear();
@@ -1235,7 +1367,7 @@ internal static class Suite
             ("github", "GitHub 잔디", new GardenTile { Garden = Samples.Garden(day), Today = day }, 340, 146, 0),
             ("monitor", "시스템 모니터", new MonitorTile { Load = load }, 300, 150, 1),
             ("folders", "폴더 보관함", new ShelfView { Entries = folders }, 370, 96, 1), ("focus", "포모도로", new FocusView(), 320, 102, 1),
-            ("today", "To do list", new TodoTile(true) { List = groups }, 270, 218, 2),
+            ("today", "To do list", new TodayTile { List = groups }, 270, 218, 2),
         ];
         (int, int)[] tones = [(0x1c3350, 0x9ab596), (0x24395a, 0xa29dc8), (0x272846, 0xc08a7e)];
         var sheet = new DrawingVisual();
@@ -1263,7 +1395,7 @@ internal static class Suite
         image.Render(sheet);
         Save(image, "gallery");
 
-        var card = new TodoTile(true) { List = groups, Width = 250, Height = 230 };
+        var card = new TodayTile { List = groups, Width = 250, Height = 230 };
         card.Measure(new(250, 230));
         card.Arrange(new(0, 0, 250, 230));
         card.UpdateLayout();
@@ -1321,15 +1453,21 @@ internal static class Suite
             Group(grouped);
             grouped.Add("분류 없는 일");
             x = 1230;
-            Add(new TodoTile(true) { List = grouped }, 240, 290, 130);
+            Add(new TodayTile { List = grouped }, 240, 290, 130);
+            var writing = new TodayView { Writing = true };
+            writing.Tile.List = grouped;
+            writing.Update();
+            writing.Composer.Choose(grouped.Groups[1]);
+            writing.Composer.Input.Text = "물 주기";
             var tight = new TodoList();
             tight.Add("다음 주까지 준비할 내용과 일정을 길게 적어 둔 할 일", DateTime.Today.AddDays(-3), tight.AddGroup("아주 긴 분류 이름을 붙인 경우의 모습"));
             x = 1230;
-            Add(new TodoTile(true) { List = tight }, 160, 121, 435);
-            Add(new TodoTile(true), 160, 121, 435);
+            Add(new TodayTile { List = tight }, 160, 121, 435);
+            Add(new TodayTile(), 160, 121, 435);
             x = 1230;
             tight.Groups.Clear();
-            Add(new TodoTile(true) { List = tight }, 160, 121, 570);
+            Add(new TodayTile { List = tight }, 160, 121, 570);
+            Add(writing, 184, 176, 570);
             x = 20;
             Add(new ShelfView { Entries = folders, Horizontal = false }, 240, 216, 410);
             Add(new ShelfView(), 252, 96, 410);

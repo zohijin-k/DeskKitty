@@ -14,7 +14,7 @@ internal enum Level { Desk, Normal, Top }
 /// <summary>A borderless translucent window positioned in layout units on any monitor.</summary>
 internal class WidgetWindow : Window
 {
-    private readonly bool focusable;
+    private bool focusable;
     private Level level;
     private bool placing;
 
@@ -62,6 +62,19 @@ internal class WidgetWindow : Window
             Native.SetWindowPos(Handle, value == Level.Top ? Native.HWND_TOPMOST : Native.HWND_NOTOPMOST, 0, 0, 0, 0,
                 Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER);
             if (value == Level.Desk) Desk.Sync();
+        }
+    }
+
+    /// <summary>A desktop widget only takes the keyboard while something is written in it.</summary>
+    public bool TakesKeyboard
+    {
+        get => focusable;
+        set
+        {
+            focusable = value;
+            var style = (long)Native.GetWindowLongPtr(Handle, Native.GWL_EXSTYLE);
+            style = value ? style & ~Native.WS_EX_NOACTIVATE : style | Native.WS_EX_NOACTIVATE;
+            Native.SetWindowLongPtr(Handle, Native.GWL_EXSTYLE, (nint)style);
         }
     }
 

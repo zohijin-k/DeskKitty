@@ -375,10 +375,22 @@ internal static class Program
         var sections = list.Today(today);
         Require(sections.Select(s => s.Group).SequenceEqual([study, dive, null]) && sections[1].Items.Count == 0 && sections[2].Items.Single() == loose);
         Require(sections[0].Items.SequenceEqual([first, second, third]));
-        // Finished items keep their place today and leave tomorrow. The rest stays.
+        // Everything stays on the day it was written, and the next day starts empty.
+        foreach (var each in list.Items) each.Created = today.AddHours(9);
         first.Done = today.AddHours(23.9);
         Require(list.Today(today)[0].Items.SequenceEqual([first, second, third]) && list.FinishedBefore(today).Count == 0);
-        Require(list.Today(today.AddDays(1))[0].Items.SequenceEqual([second, third]) && list.FinishedBefore(today.AddDays(1)).Single() == first);
+        Require(list.Today(today.AddDays(1)).All(s => s.Items.Count == 0) && list.FinishedBefore(today.AddDays(1)).Single() == first);
+        Require(list.On(today.AddDays(1), today.AddDays(1)).Count == 0 && list.On(today, today).Count == 2);
+        Require(list.On(today, today.AddDays(1))[0].Items.SequenceEqual([first, second, third]) && list.Days.SequenceEqual([today]));
+        // Items move to today or an earlier day, but not ahead.
+        TodoList.Move(second, today.AddDays(2), today.AddDays(1.5));
+        TodoList.Move(second, today.AddHours(20), today.AddDays(1.5));
+        Require(second.Created == today.AddHours(9));
+        TodoList.Move(second, today.AddDays(1), today.AddDays(1.5));
+        TodoList.Move(first, today.AddDays(-2), today.AddDays(1.5));
+        Require(list.On(today.AddDays(1), today.AddDays(1)).Single().Items.Single() == second && first.Done == today.AddHours(23.9));
+        Require(list.On(today.AddDays(-2), today.AddDays(1)).Single().Items.Single() == first && list.Days.Count == 3);
+        first.Created = second.Created = today.AddHours(9);
         Require(list.Open.Count == 3);
         list.MoveGroup(study, 1);
         list.MoveGroup(study, 1);
