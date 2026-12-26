@@ -1,6 +1,10 @@
-DeskKitty를 Windows에서 쓰는 아홉 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/zohijin-k/DeskKitty/releases/latest)에 있습니다.
+DeskKitty를 Windows에서 쓰는 열 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/zohijin-k/DeskKitty/releases/latest)에 있습니다.
 
 ## 바뀐 점
+
+**폴더 추가가 안 되는 것처럼 보이던 문제를 고쳤습니다.** 폴더를 고르는 창이 화면 왼쪽 위에 열리거나 다른 창 뒤에 숨을 때가 있었습니다. 이제 화면 가운데, 다른 창보다 앞에 열립니다. 터미널 시작 폴더와 보조 Dock 앱을 고르는 창도 같이 고쳤습니다.
+
+## 미리보기 9에서 바뀐 점
 
 **‘To do list’가 날짜별 목록이 되었습니다.**
 
