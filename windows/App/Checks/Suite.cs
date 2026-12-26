@@ -89,6 +89,7 @@ internal static class Suite
                 Step("terminal", () => Terminal(kitty));
                 Step("several terminals", () => Terminals(kitty));
                 Step("folders", () => Folders(kitty));
+                Step("choosing a folder", () => WithApplication(w => ChoosingFolders(kitty, w)));
                 Step("layout editor", () => Editing(kitty));
                 Step("pomodoro buttons", () => Pomodoro(kitty));
                 Step("side Dock", () => SideDockOpens(kitty));
@@ -699,6 +700,75 @@ internal static class Suite
             foreach (var path in new[] { original, renamed }) if (Directory.Exists(path)) Directory.Delete(path, true);
         }
         Check(Shell.FolderIcon(128) is { Width: > 60 } && Shell.Icon(Path.Combine(Environment.SystemDirectory, "calc.exe"), 96) is not null, "icons");
+    }
+
+    [DllImport("user32.dll")] private static extern nint GetDlgItem(nint dialog, int id);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint SendMessageW(nint h, uint message, nint w, string text);
+    [DllImport("user32.dll")] private static extern bool PostMessageW(nint h, uint message, nint w, nint l);
+
+    /// <summary>The real dialog of Windows, opened from the shelf and from its menu behind another application.</summary>
+    private static void ChoosingFolders(Kitty kitty, nint application)
+    {
+        var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "DeskKitty 폴더 " + Guid.NewGuid().ToString("N")[..6])).FullName;
+        void Choose(Action open, string name, string? picture = null)
+        {
+            var path = Directory.CreateDirectory(Path.Combine(root, name)).FullName;
+            var seen = false;
+            Native.SetForegroundWindow(application);
+            Wait(0.3);
+            // A timer runs on top of the dialog's own message loop.
+            var driver = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+            driver.Tick += (_, _) =>
+            {
+                if (Picker.Dialog == 0) return;
+                driver.Stop();
+                seen = true;
+                Wait(1);
+                var dialog = Picker.Dialog;
+                try
+                {
+                    Native.GetWindowRect(dialog, out var d);
+                    var (x, y, w, h) = Displays.Primary.ToPixels(Displays.Primary.Work);
+                    Check(Math.Abs(d.Left + d.Right - 2 * x - w) <= 2 && Math.Abs(d.Top + d.Bottom - 2 * y - h) <= 2, $"{name}: in the middle, {d.Left},{d.Top},{d.Right},{d.Bottom} of {w}x{h}");
+                    Check(Depth(dialog) < Depth(application), $"{name}: in front of the application");
+                    if (Native.GetForegroundWindow() != dialog) Say($"  {name}: foreground {ClassOf(Native.GetForegroundWindow())}");
+                    open();
+                    Wait(0.4);
+                    Check(Picker.Dialog == dialog && Desk.Order().Count(o => Native.IsWindowVisible(o) && TitleOf(o) == "보관함에 폴더 추가") == 1, $"{name}: a second click opens no second dialog");
+                    if (picture is not null) Screen(picture);
+                    SendMessageW(GetDlgItem(dialog, 1152), 0xC, 0, path); // The folder name box, WM_SETTEXT
+                    PostMessageW(GetDlgItem(dialog, 1), 0xF5, 0, 0); // The accept button, BM_CLICK
+                    Wait(4, () => !Native.IsWindow(dialog));
+                }
+                finally { if (Native.IsWindow(dialog)) PostMessageW(dialog, 0x10, 0, 0); }
+            };
+            driver.Start();
+            OnSheet = s => s.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => s.Accept.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)));
+            open();
+            driver.Stop();
+            OnSheet = null;
+            Wait(0.4);
+            Check(seen && Picker.Dialog == 0, $"{name}: the dialog opened and closed");
+            Check(kitty.Shelf.Entries.Any(e => e.Path == path), $"{name}: added, now {string.Join(", ", kitty.Shelf.Entries.Select(e => e.Name))}");
+        }
+        try
+        {
+            Check(kitty.Shelf.Entries.Count == 0, "the shelf starts empty");
+            Choose(() => Tap(kitty.Shelf, new(0, 0, kitty.Shelf.ActualWidth, kitty.Shelf.ActualHeight)), "첫 폴더", "19-choose-folder");
+            var add = kitty.MenuItems().OfType<MenuItem>().First(i => (string)i.Header == "보관함 관리").Items.OfType<MenuItem>().First(i => (string)i.Header == "폴더 추가…");
+            Choose(() =>
+            {
+                add.RaiseEvent(new(MenuItem.ClickEvent));
+                Wait(0.2, () => Picker.Dialog != 0);
+            }, "둘째 폴더");
+            Screen("19-folders-added");
+        }
+        finally
+        {
+            Settings.Now.Folders.Clear();
+            kitty.Apply();
+            Directory.Delete(root, true);
+        }
     }
 
     private static bool InBin(string name)

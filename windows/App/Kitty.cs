@@ -422,7 +422,7 @@ internal sealed partial class Kitty
         yield return Menus.Item("터미널 시작 폴더 선택…", () =>
         {
             var picker = new OpenFolderDialog { Title = "터미널 시작 폴더", InitialDirectory = TerminalView.StartFolder };
-            if (picker.ShowDialog() != true) return;
+            if (!Picker.Show(picker)) return;
             Change(() => S.TerminalHome = picker.FolderName);
             foreach (var terminal in terminals.Values) terminal.UseStartFolder();
         });
@@ -504,7 +504,7 @@ internal sealed partial class Kitty
             Title = "보조 Dock 앱 선택 (최대 6개)", Filter = "앱과 바로 가기|*.exe;*.lnk;*.url", Multiselect = true, DereferenceLinks = false,
             InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu), "Programs"),
         };
-        if (picker.ShowDialog() != true) return;
+        if (!Picker.Show(picker)) return;
         if (picker.FileNames.Length > 6) Sheet.Notice("앱을 6개 이하로 선택해 주세요", "파일 탐색기와 다운로드는 항상 표시됩니다.");
         else SetApps([.. picker.FileNames]);
     }
