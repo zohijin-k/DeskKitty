@@ -57,7 +57,7 @@ internal sealed partial class Kitty
     private void ChooseFolders()
     {
         var picker = new OpenFolderDialog { Title = "보관함에 폴더 추가", Multiselect = true, InitialDirectory = Shell.Desktop };
-        if (picker.ShowDialog() != true || Pin(picker.FolderNames)) return;
+        if (!Picker.Show(picker) || Pin(picker.FolderNames)) return;
         Sheet.Notice("추가할 새 폴더가 없습니다", "이미 등록된 폴더인지, 파일 탐색기에서 열 수 있는 폴더인지 확인해 주세요.");
     }
 

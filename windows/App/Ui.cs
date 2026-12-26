@@ -10,6 +10,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using DeskKitty.Core;
+using Microsoft.Win32;
 
 namespace DeskKitty;
 
@@ -59,6 +60,65 @@ internal static class Menus
         menu.IsOpen = true;
         anchor.Tag = menu;
         return menu;
+    }
+}
+
+/// <summary>
+/// Shows the file and folder dialogs of Windows. Without an owner they open in the top left corner
+/// or behind another application, because widgets are never active windows.
+/// </summary>
+internal static class Picker
+{
+    private static WidgetWindow? owner;
+
+    /// <summary>The open dialog, or 0.</summary>
+    public static nint Dialog => owner is null ? 0
+        : Native.GetWindow(owner.Handle, 6) is var h && h != owner.Handle && Native.IsWindowVisible(h) ? h : 0; // GW_ENABLEDPOPUP
+
+    /// <summary>Returns true when something was chosen. Only one dialog is open at a time.</summary>
+    public static bool Show(CommonDialog dialog)
+    {
+        if (owner is not null)
+        {
+            if (Dialog is not 0 and var open) Native.SetForegroundWindow(open);
+            return false;
+        }
+        Displays.Cursor(out var screen);
+        var area = screen.Work;
+        // A dialog stays above its owner, so a topmost owner keeps it above every application.
+        owner = new("DeskKitty 선택 창", null, Level.Top, true) { Transient = true };
+        owner.Place(new(area.MidX, area.MidY, 1, 1));
+        // Windows remembers the last position of the dialog, so it is centered after it opens.
+        var watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(15) };
+        watch.Tick += (_, _) =>
+        {
+            if (Dialog is not (not 0 and var open)) return;
+            watch.Stop();
+            Center(open, screen);
+        };
+        try
+        {
+            owner.Show();
+            Native.SetForegroundWindow(owner.Handle);
+            watch.Start();
+            return dialog.ShowDialog(owner) == true;
+        }
+        finally
+        {
+            watch.Stop();
+            var used = owner;
+            owner = null;
+            used.Close();
+        }
+    }
+
+    private static void Center(nint dialog, DisplayInfo screen)
+    {
+        if (!Native.GetWindowRect(dialog, out var r)) return;
+        var (x, y, w, h) = screen.ToPixels(screen.Work);
+        int wide = Math.Min(r.Right - r.Left, w), tall = Math.Min(r.Bottom - r.Top, h);
+        Native.SetWindowPos(dialog, Native.HWND_TOPMOST, x + (w - wide) / 2, y + (h - tall) / 2, wide, tall, Native.SWP_NOOWNERZORDER);
+        Native.SetForegroundWindow(dialog);
     }
 }
 
